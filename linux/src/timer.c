@@ -183,6 +183,10 @@ bool blink_timer_init(BlinkTimer *timer,
         (int64_t)BLINK_DEFAULT_STRETCH_INTERVAL_SECONDS * 1000;
     timer->stretch_active_ms = 0;
     timer->stretch_enabled = false;
+    timer->phase_started_ms = now_ms;
+    timer->movement_break_pending = false;
+    timer->movement_break_active = false;
+    timer->eye_breaks_since_movement = 0;
     enter_state(timer, BLINK_TIMER_WORK, cfg.work_ms, now_ms);
     return true;
 }
@@ -618,6 +622,8 @@ void blink_timer_set_stretch_enabled(BlinkTimer *timer, bool enabled) {
     timer->stretch_enabled = enabled;
     if (!enabled) {
         timer->stretch_active_ms = 0;
+        timer->movement_break_active = false;
+        timer->movement_break_pending = false;
     }
 }
 
