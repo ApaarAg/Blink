@@ -16,7 +16,8 @@
     <a href="#install">Install</a> ·
     <a href="#usage">Usage</a> ·
     <a href="#benchmarks">Benchmarks</a> ·
-    <a href="#development">Development</a>
+    <a href="#development">Development</a> ·
+    <a href="#contributing">Contributing</a>
   </p>
 </div>
 
@@ -220,6 +221,16 @@ appstreamcli validate --pedantic linux/data/io.github.francescaclementine.blink.
 </details>
 
 > **Known notes:** `libayatana-appindicator3` 0.6.1 logs a deprecation warning recommending `libayatana-appindicator-glib`. Linux builds are X11-only for now (Wayland is not yet supported).
+
+---
+
+## Contributing
+
+Contributions are welcome! Blink is participating in **Winter of Code Social (WOCS) 2026**.
+
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup steps, code guidelines, WOCS label rules, and our AI policy.
+- Browse [open issues](https://github.com/francescaClementine/Blink/issues) — look for `good first issue` or `help wanted` to get started.
+- Comment on an issue before opening a PR so we can assign it to you.
 
 ---
 
