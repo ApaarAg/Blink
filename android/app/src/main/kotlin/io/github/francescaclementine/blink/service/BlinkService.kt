@@ -412,10 +412,16 @@ class BlinkService : Service() {
         runCatching { nm.notify(NOTIF_WARNING_ID, notif) }
     }
     private fun postWaterNotification() {
+        val intent = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val open = PendingIntent.getActivity(
+            this, 4004, intent, PendingIntent.FLAG_IMMUTABLE,
+        )
         val notif = NotificationCompat.Builder(this, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_blink)
             .setContentTitle("Time for some water")
             .setContentText("Open Blink to log a glass.")
+            .setContentIntent(open)
             .setAutoCancel(true)
             .build()
         runCatching { nm.notify(4004, notif) }
