@@ -21,8 +21,12 @@ data class Hydration(
 
 class HydrationReminder {
     private var activeMs = 0L
+    private var lastTotalMl = 0
 
     fun onActive(deltaMs: Long, water: Hydration): Boolean {
+        if (water.totalMl > lastTotalMl) activeMs = 0L
+        lastTotalMl = water.totalMl
+
         if (!water.enabled || water.totalMl >= water.goalMl) {
             activeMs = 0L
             return false

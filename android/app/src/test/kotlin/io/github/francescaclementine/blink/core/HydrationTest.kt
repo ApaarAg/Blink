@@ -37,4 +37,13 @@ class HydrationTest {
     fun staysQuietWhenGoalReached() {
         assertFalse(HydrationReminder().onActive(hour, water.copy(totalMl = water.goalMl)))
     }
+
+    @Test
+    fun addingAGlassRestartsTheHour() {
+        val reminder = HydrationReminder()
+        reminder.onActive(hour - 1, water)
+        val more = water.copy(totalMl = water.totalMl + HydrationDefaults.GLASS_ML)
+        assertFalse(reminder.onActive(1, more))
+        assertTrue(reminder.onActive(hour - 1, more))
+    }
 }

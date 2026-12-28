@@ -6,38 +6,38 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.francescaclementine.blink.core.HydrationDefaults
 import io.github.francescaclementine.blink.ui.theme.BlinkAccent
 import io.github.francescaclementine.blink.ui.theme.BlinkBg
 import io.github.francescaclementine.blink.ui.theme.BlinkBorder
 import io.github.francescaclementine.blink.ui.theme.BlinkText
-import io.github.francescaclementine.blink.ui.theme.BlinkTextMuted
-import io.github.francescaclementine.blink.core.HydrationDefaults
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -70,12 +70,27 @@ fun HydrationActivity(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     WaterCircle(totalMl, goalMl)
-                    Button(
-                        onClick = { onAddGlass(HydrationDefaults.GLASS_ML) },
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = BlinkAccent, contentColor = BlinkBg),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text("Add ${HydrationDefaults.GLASS_ML} ml")
+                        OutlinedButton(
+                            onClick = { onAddGlass(-HydrationDefaults.GLASS_ML) },
+                            enabled = totalMl > 0,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Undo")
+                        }
+                        Button(
+                            onClick = { onAddGlass(HydrationDefaults.GLASS_ML) },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = BlinkAccent,
+                                contentColor = BlinkBg,
+                            ),
+                        ) {
+                            Text("Add ${HydrationDefaults.GLASS_ML} ml")
+                        }
                     }
                 }
             }
@@ -101,6 +116,7 @@ fun HydrationActivity(
         }
     }
 }
+
 @Composable
 private fun WaterCircle(totalMl: Int, goalMl: Int) {
     val level by animateFloatAsState(

@@ -240,7 +240,7 @@ private fun BlinkAppRoot() {
                     onGoalChange = { saveWater(water.copy(goalMl = it)) },
                     onAddGlass = {
                         val today = water.on(LocalDate.now())
-                        saveWater(today.copy(totalMl = today.totalMl + it))
+                        saveWater(today.copy(totalMl = (today.totalMl + it).coerceAtLeast(0)))
                     },
                 )
             }
