@@ -6,6 +6,7 @@ object HydrationDefaults {
     const val GOAL_ML = 2000
     const val MIN_GOAL_ML = 250
     const val MAX_GOAL_ML = 5000
+    const val REMIND_AFTER_MS = 60 * 60_000L
 }
 
 data class Hydration(
@@ -16,4 +17,19 @@ data class Hydration(
 ) {
     fun on(today: LocalDate) =
         if (today == date) this else copy(date = today, totalMl = 0)
+}
+
+class HydrationReminder {
+    private var activeMs = 0L
+
+    fun onActive(deltaMs: Long, water: Hydration): Boolean {
+        if (!water.enabled || water.totalMl >= water.goalMl) {
+            activeMs = 0L
+            return false
+        }
+        activeMs += deltaMs
+        if (activeMs < HydrationDefaults.REMIND_AFTER_MS) return false
+        activeMs = 0L
+        return true
+    }
 }
