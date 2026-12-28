@@ -80,6 +80,8 @@ import io.github.francescaclementine.blink.core.BlinkSnapshot
 import io.github.francescaclementine.blink.core.BlinkStatsModel
 import io.github.francescaclementine.blink.core.BlinkTimer
 import io.github.francescaclementine.blink.core.BreakMode
+import io.github.francescaclementine.blink.core.Hydration
+import io.github.francescaclementine.blink.core.HydrationStore
 import io.github.francescaclementine.blink.service.BlinkService
 import io.github.francescaclementine.blink.ui.theme.BlinkAccent
 import io.github.francescaclementine.blink.ui.theme.BlinkAccentBorder
@@ -92,6 +94,7 @@ import io.github.francescaclementine.blink.ui.theme.BlinkText
 import io.github.francescaclementine.blink.ui.theme.BlinkTextMuted
 import io.github.francescaclementine.blink.ui.theme.BlinkTextSubtle
 import io.github.francescaclementine.blink.ui.theme.BlinkTheme
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 class MainActivity : ComponentActivity() {
@@ -113,6 +116,7 @@ class MainActivity : ComponentActivity() {
 private enum class BlinkTab(val label: String) {
     TIMER("Timer"),
     STATS("Stats"),
+    WATER("Water"),
     SETTINGS("Settings"),
 }
 
@@ -121,6 +125,12 @@ private fun BlinkAppRoot() {
     val context = LocalContext.current
     val snapshot by BlinkRuntime.state.collectAsState()
     var activeTab by remember { mutableStateOf(BlinkTab.TIMER) }
+    val waterStore = remember { HydrationStore(context) }
+    var water by remember { mutableStateOf(waterStore.load(LocalDate.now())) }
+    fun saveWater(updated: Hydration) {
+        water = updated
+        waterStore.save(updated)
+    }
     var hasOverlayPermission by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var hasNotificationPermission by remember {
         mutableStateOf(
@@ -145,6 +155,7 @@ private fun BlinkAppRoot() {
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
                     PackageManager.PERMISSION_GRANTED
                 BlinkRuntime.refreshStats(context)
+                water = waterStore.load(LocalDate.now())
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -218,6 +229,17 @@ private fun BlinkAppRoot() {
                         val saved = BlinkConfigStore(context).save(updated)
                         BlinkRuntime.publishConfig(saved)
                         BlinkService.sendAction(context, BlinkService.ACTION_RELOAD_CONFIG)
+                    },
+                )
+                BlinkTab.WATER -> HydrationActivity(
+                    enabled = water.enabled,
+                    totalMl = water.totalMl,
+                    goalMl = water.goalMl,
+                    onEnabledChange = { saveWater(water.copy(enabled = it)) },
+                    onGoalChange = { saveWater(water.copy(goalMl = it)) },
+                    onAddGlass = {
+                        val today = water.on(LocalDate.now())
+                        saveWater(today.copy(totalMl = today.totalMl + it))
                     },
                 )
             }
@@ -936,7 +958,7 @@ private fun SettingsScreen(
 }
 
 @Composable
-private fun StepperRow(
+internal fun StepperRow(
     label: String,
     valueLabel: String,
     onMinus: () -> Unit,
@@ -981,7 +1003,7 @@ private fun StepCircleButton(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -1023,7 +1045,7 @@ private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun BlinkCard(content: @Composable () -> Unit) {
+internal fun BlinkCard(content: @Composable () -> Unit) {
     Surface(
         color = BlinkSurface,
         border = BorderStroke(1.dp, BlinkBorder),
