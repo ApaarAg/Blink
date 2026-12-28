@@ -97,6 +97,7 @@ import io.github.francescaclementine.blink.ui.theme.BlinkTextSubtle
 import io.github.francescaclementine.blink.ui.theme.BlinkTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlin.time.Duration.Companion.milliseconds
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -131,6 +132,12 @@ private fun BlinkAppRoot() {
     fun saveWater(updated: Hydration) {
         water = updated
         waterStore.save(updated)
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000.milliseconds)
+            water = water.on(LocalDate.now())
+        }
     }
     var hasOverlayPermission by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var hasNotificationPermission by remember {
@@ -232,7 +239,7 @@ private fun BlinkAppRoot() {
                         BlinkService.sendAction(context, BlinkService.ACTION_RELOAD_CONFIG)
                     },
                 )
-                BlinkTab.WATER -> HydrationActivity(
+                BlinkTab.WATER -> HydrationScreen(
                     enabled = water.enabled,
                     totalMl = water.totalMl,
                     goalMl = water.goalMl,

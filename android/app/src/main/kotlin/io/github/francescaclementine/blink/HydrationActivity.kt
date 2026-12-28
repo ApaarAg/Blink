@@ -42,7 +42,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 @Composable
-fun HydrationActivity(
+fun HydrationScreen(
     enabled: Boolean,
     totalMl: Int,
     goalMl: Int,
