@@ -54,8 +54,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
-import kotlin.math.ceil
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,8 +93,10 @@ import io.github.francescaclementine.blink.ui.theme.BlinkText
 import io.github.francescaclementine.blink.ui.theme.BlinkTextMuted
 import io.github.francescaclementine.blink.ui.theme.BlinkTextSubtle
 import io.github.francescaclementine.blink.ui.theme.BlinkTheme
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlin.math.ceil
 import kotlin.time.Duration.Companion.milliseconds
 
 class MainActivity : ComponentActivity() {
@@ -143,8 +143,11 @@ private fun BlinkAppRoot() {
     var hasNotificationPermission by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED,
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) ==
+                    PackageManager.PERMISSION_GRANTED,
         )
     }
 
@@ -160,8 +163,11 @@ private fun BlinkAppRoot() {
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasOverlayPermission = Settings.canDrawOverlays(context)
                 hasNotificationPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                    PackageManager.PERMISSION_GRANTED
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) ==
+                        PackageManager.PERMISSION_GRANTED
                 BlinkRuntime.refreshStats(context)
                 water = waterStore.load(LocalDate.now())
             }
@@ -208,7 +214,12 @@ private fun BlinkAppRoot() {
                     },
                     onStop = { BlinkService.sendAction(context, BlinkService.ACTION_STOP) },
                     onPause = { BlinkService.sendAction(context, BlinkService.ACTION_PAUSE) },
-                    onPause30m = { BlinkService.sendAction(context, BlinkService.ACTION_PAUSE_30M) },
+                    onPause30m = {
+                        BlinkService.sendAction(
+                            context,
+                            BlinkService.ACTION_PAUSE_30M
+                        )
+                    },
                     onPause1h = { BlinkService.sendAction(context, BlinkService.ACTION_PAUSE_1H) },
                     onResume = { BlinkService.sendAction(context, BlinkService.ACTION_RESUME) },
                     onBreakNow = {
@@ -239,12 +250,13 @@ private fun BlinkAppRoot() {
                         BlinkService.sendAction(context, BlinkService.ACTION_RELOAD_CONFIG)
                     },
                 )
+
                 BlinkTab.WATER -> HydrationScreen(
                     enabled = water.enabled,
                     totalMl = water.totalMl,
                     goalMl = water.goalMl,
-                    onEnabledChange = { saveWater(water.copy(enabled = it)) },
-                    onGoalChange = { saveWater(water.copy(goalMl = it)) },
+                    onEnabledChange = { saveWater(water.on(LocalDate.now()).copy(enabled = it)) },
+                    onGoalChange = { saveWater(water.on(LocalDate.now()).copy(goalMl = it)) },
                     onAddGlass = {
                         val today = water.on(LocalDate.now())
                         saveWater(today.copy(totalMl = (today.totalMl + it).coerceAtLeast(0)))
@@ -328,7 +340,7 @@ private fun TimerScreen(
     }
 
     val isLiveTicking = (snapshot.phase == BlinkPhase.WORK || snapshot.phase == BlinkPhase.BREAK) &&
-        snapshot.deadlineElapsedMs > 0L
+            snapshot.deadlineElapsedMs > 0L
     val displayRemainingSeconds = if (isLiveTicking) {
         val rem = (snapshot.deadlineElapsedMs - liveNowMs).coerceAtLeast(0L)
         if (rem <= 0L) 0L else ceil(rem / 1000.0).toLong()
@@ -337,7 +349,7 @@ private fun TimerScreen(
     }
     val displayProgress = if (isLiveTicking && snapshot.phaseDurationMs > 0L) {
         ((snapshot.deadlineElapsedMs - liveNowMs).coerceAtLeast(0L).toFloat() /
-            snapshot.phaseDurationMs.toFloat()).coerceIn(0f, 1f)
+                snapshot.phaseDurationMs.toFloat()).coerceIn(0f, 1f)
     } else {
         snapshot.progress
     }
@@ -351,6 +363,7 @@ private fun TimerScreen(
         } else {
             "Paused" to BlinkTextMuted
         }
+
         BlinkPhase.AWAY -> "Screen off" to BlinkTextMuted
     }
 
@@ -649,7 +662,10 @@ private fun TimerScreen(
                 MiniStat("Completed", snapshot.todayStats.completedBreaks.toString(), accent = true)
                 MiniStat("Skipped", snapshot.todayStats.skippedBreaks.toString())
                 MiniStat("Snoozed", snapshot.todayStats.snoozedBreaks.toString())
-                MiniStat("Active", BlinkStatsModel.formatActiveTime(snapshot.todayStats.activeSeconds))
+                MiniStat(
+                    "Active",
+                    BlinkStatsModel.formatActiveTime(snapshot.todayStats.activeSeconds)
+                )
             }
         }
     }
@@ -681,7 +697,11 @@ private fun StatsScreen(snapshot: BlinkSnapshot) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("Stats", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = BlinkText)
-        Text("Stored locally as CSV · zero network access", fontSize = 12.sp, color = BlinkTextSubtle)
+        Text(
+            "Stored locally as CSV · zero network access",
+            fontSize = 12.sp,
+            color = BlinkTextSubtle
+        )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterPill("Today", selected = !showWeek, onClick = { showWeek = false })
@@ -701,7 +721,11 @@ private fun StatsScreen(snapshot: BlinkSnapshot) {
                         Text("completed breaks today", fontSize = 13.sp, color = BlinkTextMuted)
                     }
                     HorizontalDivider(color = BlinkBorder)
-                    StatRow("Active screen time", BlinkStatsModel.formatActiveTime(snapshot.todayStats.activeSeconds), accent = true)
+                    StatRow(
+                        "Active screen time",
+                        BlinkStatsModel.formatActiveTime(snapshot.todayStats.activeSeconds),
+                        accent = true
+                    )
                     StatRow("Skipped breaks", snapshot.todayStats.skippedBreaks.toString())
                     StatRow("Snoozed breaks", snapshot.todayStats.snoozedBreaks.toString())
                 }
@@ -734,19 +758,77 @@ private fun StatsScreen(snapshot: BlinkSnapshot) {
                                 fontWeight = if (isToday) FontWeight.Medium else FontWeight.Normal,
                                 modifier = Modifier.weight(1.4f),
                             )
-                            Text(row.completedBreaks.toString(), color = color, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.weight(0.7f))
-                            Text(row.skippedBreaks.toString(), color = color, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.weight(0.7f))
-                            Text(row.snoozedBreaks.toString(), color = color, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.weight(0.7f))
-                            Text(BlinkStatsModel.formatActiveTime(row.activeSeconds), color = color, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+                            Text(
+                                row.completedBreaks.toString(),
+                                color = color,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.weight(0.7f)
+                            )
+                            Text(
+                                row.skippedBreaks.toString(),
+                                color = color,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.weight(0.7f)
+                            )
+                            Text(
+                                row.snoozedBreaks.toString(),
+                                color = color,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.weight(0.7f)
+                            )
+                            Text(
+                                BlinkStatsModel.formatActiveTime(row.activeSeconds),
+                                color = color,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                     HorizontalDivider(color = BlinkBorder)
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        Text("Total", color = BlinkAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1.4f))
-                        Text(totalDone.toString(), color = BlinkAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.weight(0.7f))
-                        Text(totalSkip.toString(), color = BlinkAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.weight(0.7f))
-                        Text(totalSnooze.toString(), color = BlinkAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.weight(0.7f))
-                        Text(BlinkStatsModel.formatActiveTime(totalActive), color = BlinkAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+                        Text(
+                            "Total",
+                            color = BlinkAccent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1.4f)
+                        )
+                        Text(
+                            totalDone.toString(),
+                            color = BlinkAccent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(0.7f)
+                        )
+                        Text(
+                            totalSkip.toString(),
+                            color = BlinkAccent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(0.7f)
+                        )
+                        Text(
+                            totalSnooze.toString(),
+                            color = BlinkAccent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(0.7f)
+                        )
+                        Text(
+                            BlinkStatsModel.formatActiveTime(totalActive),
+                            color = BlinkAccent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
@@ -805,7 +887,7 @@ private fun SettingsScreen(
 
     LaunchedEffect(savedBanner) {
         if (savedBanner) {
-            kotlinx.coroutines.delay(1800L)
+            delay(1800L)
             savedBanner = false
         }
     }
@@ -821,7 +903,13 @@ private fun SettingsScreen(
 
         BlinkCard {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("BREAK STYLE", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = BlinkTextSubtle, letterSpacing = 0.8.sp)
+                Text(
+                    "BREAK STYLE",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = BlinkTextSubtle,
+                    letterSpacing = 0.8.sp
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterPill(
                         label = "Notification",
@@ -867,7 +955,13 @@ private fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("TIMERS", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = BlinkTextSubtle, letterSpacing = 0.8.sp)
+                    Text(
+                        "TIMERS",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = BlinkTextSubtle,
+                        letterSpacing = 0.8.sp
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = {
                             workSeconds = 15
@@ -889,36 +983,72 @@ private fun SettingsScreen(
                 StepperRow(
                     label = "Work interval",
                     valueLabel = formatSecondsShort(workSeconds),
-                    onMinus = { workSeconds = (workSeconds - if (workSeconds <= 60) 5 else 60).coerceAtLeast(BlinkConfig.MIN_WORK_SECONDS) },
-                    onPlus = { workSeconds = (workSeconds + if (workSeconds < 60) 5 else 60).coerceAtMost(BlinkConfig.MAX_WORK_SECONDS) },
+                    onMinus = {
+                        workSeconds =
+                            (workSeconds - if (workSeconds <= 60) 5 else 60).coerceAtLeast(
+                                BlinkConfig.MIN_WORK_SECONDS
+                            )
+                    },
+                    onPlus = {
+                        workSeconds =
+                            (workSeconds + if (workSeconds < 60) 5 else 60).coerceAtMost(BlinkConfig.MAX_WORK_SECONDS)
+                    },
                 )
                 HorizontalDivider(color = BlinkBorder)
                 StepperRow(
                     label = "Break duration",
                     valueLabel = formatSecondsShort(breakSeconds),
-                    onMinus = { breakSeconds = (breakSeconds - 5).coerceAtLeast(BlinkConfig.MIN_BREAK_SECONDS) },
-                    onPlus = { breakSeconds = (breakSeconds + 5).coerceAtMost(BlinkConfig.MAX_BREAK_SECONDS) },
+                    onMinus = {
+                        breakSeconds =
+                            (breakSeconds - 5).coerceAtLeast(BlinkConfig.MIN_BREAK_SECONDS)
+                    },
+                    onPlus = {
+                        breakSeconds =
+                            (breakSeconds + 5).coerceAtMost(BlinkConfig.MAX_BREAK_SECONDS)
+                    },
                 )
                 HorizontalDivider(color = BlinkBorder)
                 StepperRow(
                     label = "Snooze duration",
                     valueLabel = formatSecondsShort(snoozeSeconds),
-                    onMinus = { snoozeSeconds = (snoozeSeconds - if (snoozeSeconds <= 60) 5 else 60).coerceAtLeast(BlinkConfig.MIN_SNOOZE_SECONDS) },
-                    onPlus = { snoozeSeconds = (snoozeSeconds + if (snoozeSeconds < 60) 5 else 60).coerceAtMost(BlinkConfig.MAX_SNOOZE_SECONDS) },
+                    onMinus = {
+                        snoozeSeconds =
+                            (snoozeSeconds - if (snoozeSeconds <= 60) 5 else 60).coerceAtLeast(
+                                BlinkConfig.MIN_SNOOZE_SECONDS
+                            )
+                    },
+                    onPlus = {
+                        snoozeSeconds =
+                            (snoozeSeconds + if (snoozeSeconds < 60) 5 else 60).coerceAtMost(
+                                BlinkConfig.MAX_SNOOZE_SECONDS
+                            )
+                    },
                 )
                 HorizontalDivider(color = BlinkBorder)
                 StepperRow(
                     label = "Reset after screen off",
                     valueLabel = formatSecondsShort(awayResetSeconds),
-                    onMinus = { awayResetSeconds = (awayResetSeconds - 30).coerceAtLeast(BlinkConfig.MIN_AWAY_RESET_SECONDS) },
-                    onPlus = { awayResetSeconds = (awayResetSeconds + 30).coerceAtMost(BlinkConfig.MAX_AWAY_RESET_SECONDS) },
+                    onMinus = {
+                        awayResetSeconds =
+                            (awayResetSeconds - 30).coerceAtLeast(BlinkConfig.MIN_AWAY_RESET_SECONDS)
+                    },
+                    onPlus = {
+                        awayResetSeconds =
+                            (awayResetSeconds + 30).coerceAtMost(BlinkConfig.MAX_AWAY_RESET_SECONDS)
+                    },
                 )
             }
         }
 
         BlinkCard {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("BEHAVIOR", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = BlinkTextSubtle, letterSpacing = 0.8.sp)
+                Text(
+                    "BEHAVIOR",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = BlinkTextSubtle,
+                    letterSpacing = 0.8.sp
+                )
                 SwitchRow("Break chime sound", soundEnabled) { soundEnabled = it }
                 HorizontalDivider(color = BlinkBorder)
                 SwitchRow("Strict mode (hide Skip, keep ×/Back)", strictMode) { strictMode = it }
@@ -979,7 +1109,10 @@ internal fun StepperRow(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(label, fontSize = 14.sp, color = BlinkText)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             StepCircleButton("−", onMinus)
             Text(
                 text = valueLabel,
@@ -1018,7 +1151,14 @@ internal fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolea
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(label, fontSize = 14.sp, color = BlinkText, modifier = Modifier.weight(1f).padding(end = 12.dp))
+        Text(
+            label,
+            fontSize = 14.sp,
+            color = BlinkText,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp)
+        )
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,

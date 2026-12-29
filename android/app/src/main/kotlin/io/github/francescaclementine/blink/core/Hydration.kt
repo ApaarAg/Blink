@@ -1,12 +1,13 @@
 package io.github.francescaclementine.blink.core
 
 import java.time.LocalDate
+
 object HydrationDefaults {
     const val GLASS_ML = 250
     const val GOAL_ML = 2000
     const val MIN_GOAL_ML = 250
     const val MAX_GOAL_ML = 5000
-    const val REMIND_AFTER_MS = 60*60_000L
+    const val REMIND_AFTER_MS = 60 * 60_000L
 }
 
 data class Hydration(

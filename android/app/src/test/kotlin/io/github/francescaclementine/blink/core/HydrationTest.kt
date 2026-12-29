@@ -1,10 +1,10 @@
 package io.github.francescaclementine.blink.core
 
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class HydrationTest {
     private val day = LocalDate.of(2027, 1, 1)
