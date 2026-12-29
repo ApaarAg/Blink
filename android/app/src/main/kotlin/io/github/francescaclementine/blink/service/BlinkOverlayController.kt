@@ -16,6 +16,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import io.github.francescaclementine.blink.R
 import io.github.francescaclementine.blink.core.BlinkConfig
 import io.github.francescaclementine.blink.core.BlinkTimer
 import io.github.francescaclementine.blink.ui.views.ProgressRingView
@@ -59,7 +60,7 @@ class BlinkOverlayController(
     fun show(
         config: BlinkConfig,
         remainingMs: Long,
-        cueText: String = BlinkTimer.BREAK_PROMPTS.first(),
+        cueText: String = context.resources.getStringArray(R.array.break_prompts).first(),
     ) {
         if (!Settings.canDrawOverlays(context)) return
         dismiss()
@@ -91,7 +92,7 @@ class BlinkOverlayController(
             setTextColor(Color.parseColor("#9AA5B4"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
             gravity = Gravity.CENTER
-            contentDescription = "Dismiss break"
+            contentDescription = context.getString(R.string.dismiss_break)
             setPadding(dp(16), dp(12), dp(16), dp(12))
             setOnClickListener { onSkip() }
         }
@@ -111,7 +112,7 @@ class BlinkOverlayController(
         }
 
         val ruleView = TextView(context).apply {
-            text = BlinkTimer.formatRuleText(config.workSeconds, config.breakSeconds)
+            text = formatRuleText(config.workSeconds, config.breakSeconds)
             setTextColor(Color.parseColor("#E8EDF2"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
             gravity = Gravity.CENTER
@@ -185,9 +186,9 @@ class BlinkOverlayController(
         }
 
         val snoozeLabel = when {
-            config.snoozeSeconds % 60 == 0 -> "Snooze ${config.snoozeSeconds / 60} min"
-            config.snoozeSeconds < 60 -> "Snooze ${config.snoozeSeconds} s"
-            else -> "Snooze ${config.snoozeSeconds / 60}m ${config.snoozeSeconds % 60}s"
+            config.snoozeSeconds % 60 == 0 -> context.getString(R.string.snooze_minutes, config.snoozeSeconds / 60)
+            config.snoozeSeconds < 60 -> context.getString(R.string.snooze_seconds, config.snoozeSeconds)
+            else -> context.getString(R.string.snooze_minutes_seconds, config.snoozeSeconds / 60, config.snoozeSeconds % 60)
         }
         btnRow.addView(
             makePillButton(snoozeLabel, onSnooze),
@@ -199,7 +200,7 @@ class BlinkOverlayController(
 
         if (!config.strictMode) {
             btnRow.addView(
-                makePillButton("Skip", onSkip),
+                makePillButton(context.getString(R.string.skip), onSkip),
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -209,7 +210,7 @@ class BlinkOverlayController(
 
         column.addView(btnRow)
         val hintView = TextView(context).apply {
-            text = if (config.strictMode) "Strict mode · Tap × or Back to dismiss" else "Tap × or Back to dismiss"
+            text = context.getString(if (config.strictMode) R.string.strict_dismiss_hint else R.string.dismiss_hint)
             setTextColor(Color.parseColor("#697485"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             gravity = Gravity.CENTER
@@ -261,5 +262,25 @@ class BlinkOverlayController(
         countdownText = null
         view.animate().cancel()
         runCatching { wm.removeView(view) }
+    }
+
+    private fun formatRuleText(workSeconds: Int, breakSeconds: Int): String = context.getString(
+        R.string.rule_text,
+        formatDurationWords(workSeconds),
+        formatDurationWords(breakSeconds),
+    )
+
+    private fun formatDurationWords(seconds: Int): String = when {
+        seconds % 60 == 0 -> context.resources.getQuantityString(
+            R.plurals.duration_minute_words,
+            seconds / 60,
+            seconds / 60,
+        )
+        seconds < 60 -> context.resources.getQuantityString(
+            R.plurals.duration_second_words,
+            seconds,
+            seconds,
+        )
+        else -> context.getString(R.string.duration_minutes_seconds_words, seconds / 60, seconds % 60)
     }
 }
