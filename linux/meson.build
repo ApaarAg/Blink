@@ -72,6 +72,13 @@ test_stats = executable(
 )
 test('stats', test_stats)
 
+test_hydration = executable(
+  'test_hydration',
+  files('tests/test_hydration.c', 'src/hydration.c'),
+  include_directories: include_directories('src'),
+)
+test('hydration', test_hydration)
+
 test_display_backend = executable(
   'test_display_backend',
   files('tests/test_display_backend.c', 'src/display_backend.c'),
