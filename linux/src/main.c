@@ -29,6 +29,7 @@ typedef struct {
     BlinkStatsWindow *stats_window;
     BlinkTray *tray;
     Hydration water;
+    HydrationReminder water_reminder;
     ca_context *sound_ctx;
     GCancellable *dbus_cancellable;
     GDBusConnection *system_bus;
@@ -215,6 +216,23 @@ static void send_stretch_notification(BlinkApp *app) {
         app->dbus_cancellable, on_stretch_notify_done, app);
 }
 
+static void send_water_notification(BlinkApp *app) {
+    if (app->session_bus == NULL) {
+        return;
+    }
+
+    g_dbus_connection_call(
+        app->session_bus, "org.freedesktop.Notifications",
+        "/org/freedesktop/Notifications", "org.freedesktop.Notifications",
+        "Notify",
+        g_variant_new("(susssasa{sv}i)", "Blink", (guint32)0,
+                      "xsi-eye-symbolic", "Time for some water",
+                      "Log a glass from the Blink tray menu.",
+                      NULL, NULL, 10000),
+        NULL, G_DBUS_CALL_FLAGS_NONE, 1000,
+        app->dbus_cancellable, NULL, NULL);
+}
+
 static void account_active_time(BlinkApp *app, int64_t now_ms) {
     rollover_stats_if_needed(app, now_ms);
 
@@ -226,6 +244,9 @@ static void account_active_time(BlinkApp *app, int64_t now_ms) {
             app->stats_dirty = true;
             if (blink_timer_consume_stretch_reminder(&app->timer, delta_ms)) {
                 send_stretch_notification(app);
+            }
+            if (hydration_reminder_tick(&app->water_reminder, &app->water, delta_ms)) {
+                send_water_notification(app);
             }
         }
     }
