@@ -18,15 +18,30 @@ data class BlinkConfig(
     val stretchReminderEnabled: Boolean = false,
     val rotatingPrompts: Boolean = true,
     val startOnBoot: Boolean = false,
+    val personalBreakNote: String = "",
 ) {
+    fun breakCaption(prompt: String): String =
+        if (personalBreakNote.isBlank()) prompt else "$personalBreakNote\n$prompt"
+
     fun sanitized(): BlinkConfig = copy(
         workSeconds = workSeconds.coerceIn(MIN_WORK_SECONDS, MAX_WORK_SECONDS),
         breakSeconds = breakSeconds.coerceIn(MIN_BREAK_SECONDS, MAX_BREAK_SECONDS),
         snoozeSeconds = snoozeSeconds.coerceIn(MIN_SNOOZE_SECONDS, MAX_SNOOZE_SECONDS),
         awayResetSeconds = awayResetSeconds.coerceIn(MIN_AWAY_RESET_SECONDS, MAX_AWAY_RESET_SECONDS),
+        personalBreakNote = limitBreakNote(personalBreakNote.trim()).trimEnd(),
     )
 
     companion object {
+        const val MAX_NOTE_LENGTH = 120
+
+        // Preserve spaces while typing and avoid cutting a surrogate pair in half.
+        fun limitBreakNote(input: String): String {
+            val line = input.lineSequence().joinToString(" ")
+                .replace('\u2028', ' ').replace('\u2029', ' ')
+            if (line.codePointCount(0, line.length) <= MAX_NOTE_LENGTH) return line
+            return line.substring(0, line.offsetByCodePoints(0, MAX_NOTE_LENGTH))
+        }
+
         const val DEFAULT_WORK_SECONDS = 1200
         const val DEFAULT_BREAK_SECONDS = 20
         const val DEFAULT_SNOOZE_SECONDS = 300
@@ -60,6 +75,7 @@ class BlinkConfigStore(context: Context) {
             stretchReminderEnabled = prefs.getBoolean(KEY_STRETCH_ENABLED, false),
             rotatingPrompts = prefs.getBoolean(KEY_ROTATING_PROMPTS, true),
             startOnBoot = prefs.getBoolean(KEY_START_ON_BOOT, false),
+            personalBreakNote = prefs.getString(KEY_PERSONAL_BREAK_NOTE, "").orEmpty(),
         ).sanitized()
     }
 
@@ -76,6 +92,7 @@ class BlinkConfigStore(context: Context) {
             .putBoolean(KEY_STRETCH_ENABLED, clean.stretchReminderEnabled)
             .putBoolean(KEY_ROTATING_PROMPTS, clean.rotatingPrompts)
             .putBoolean(KEY_START_ON_BOOT, clean.startOnBoot)
+            .putString(KEY_PERSONAL_BREAK_NOTE, clean.personalBreakNote)
             .apply()
         return clean
     }
@@ -91,6 +108,7 @@ class BlinkConfigStore(context: Context) {
         const val KEY_STRICT_MODE = "strict_mode"
         const val KEY_STRETCH_ENABLED = "stretch_reminder_enabled"
         const val KEY_ROTATING_PROMPTS = "rotatingPrompts"
+        const val KEY_PERSONAL_BREAK_NOTE = "personal_break_note"
         const val KEY_START_ON_BOOT = "start_on_boot"
     }
 }
