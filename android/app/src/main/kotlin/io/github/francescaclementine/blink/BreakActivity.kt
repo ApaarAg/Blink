@@ -108,7 +108,7 @@ class BreakActivity : ComponentActivity() {
                         snapshot.config.workSeconds,
                         snapshot.config.breakSeconds,
                     ),
-                    cueText = snapshot.breakPrompt,
+                    cueText = snapshot.config.breakCaption(snapshot.breakPrompt),
                     remainingSeconds = liveRemainingSeconds,
                     progress = liveProgress,
                     snoozeSeconds = snapshot.config.snoozeSeconds,

@@ -147,7 +147,7 @@ class BlinkOverlayController(
         column.addView(ringContainer, LinearLayout.LayoutParams(ringSize, ringSize))
 
         val cueView = TextView(context).apply {
-            text = cueText
+            text = config.breakCaption(cueText)
             setTextColor(Color.parseColor("#9AA5B4"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
             gravity = Gravity.CENTER

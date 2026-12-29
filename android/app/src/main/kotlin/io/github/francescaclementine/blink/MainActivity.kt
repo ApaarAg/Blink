@@ -37,6 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -768,6 +769,7 @@ private fun SettingsScreen(
     var soundEnabled by remember(currentConfig) { mutableStateOf(currentConfig.soundEnabled) }
     var strictMode by remember(currentConfig) { mutableStateOf(currentConfig.strictMode) }
     var stretchEnabled by remember(currentConfig) { mutableStateOf(currentConfig.stretchReminderEnabled) }
+    var personalBreakNote by remember(currentConfig) { mutableStateOf(currentConfig.personalBreakNote) }
     var rotatingPrompts by remember(currentConfig) { mutableStateOf(currentConfig.rotatingPrompts) }
     var startOnBoot by remember(currentConfig) { mutableStateOf(currentConfig.startOnBoot) }
     var savedBanner by remember { mutableStateOf(false) }
@@ -894,6 +896,18 @@ private fun SettingsScreen(
                 HorizontalDivider(color = BlinkBorder)
                 SwitchRow("60-min stretch reminder", stretchEnabled) { stretchEnabled = it }
                 HorizontalDivider(color = BlinkBorder)
+                OutlinedTextField(
+                    value = personalBreakNote,
+                    onValueChange = { personalBreakNote = BlinkConfig.limitBreakNote(it) },
+                    label = { Text("Personal break note (optional)") },
+                    placeholder = { Text("Rest your jaw") },
+                    supportingText = {
+                        val count = personalBreakNote.codePointCount(0, personalBreakNote.length)
+                        Text("$count/${BlinkConfig.MAX_NOTE_LENGTH}")
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 SwitchRow("Rotate break prompts", rotatingPrompts) { rotatingPrompts = it }
                 HorizontalDivider(color = BlinkBorder)
                 SwitchRow("Start automatically on boot", startOnBoot) { startOnBoot = it }
@@ -912,6 +926,7 @@ private fun SettingsScreen(
                         soundEnabled = soundEnabled,
                         strictMode = strictMode,
                         stretchReminderEnabled = stretchEnabled,
+                        personalBreakNote = personalBreakNote,
                         rotatingPrompts = rotatingPrompts,
                         startOnBoot = startOnBoot,
                     ),
