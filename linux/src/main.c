@@ -415,9 +415,17 @@ static void on_tray_water_add(void *user_data) {
     save_water(app);
 }
 
+static void on_settings_water_goal(int goal_ml, void *user_data) {
+    BlinkApp *app = user_data;
+    hydration_set_goal(&app->water, goal_ml);
+    refresh_water(app);
+    save_water(app);
+}
+
 static void on_tray_settings(void *user_data) {
     BlinkApp *app = user_data;
     blink_settings_show(app->settings, &app->config);
+    blink_settings_set_water_goal(app->settings, app->water.goal_ml);
 }
 
 static void on_settings_save(const BlinkConfig *config, void *user_data) {
@@ -828,6 +836,7 @@ static void on_activate(GApplication *gapp, gpointer user_data) {
 
     const BlinkSettingsCallbacks settings_cbs = {
         .on_save = on_settings_save,
+        .on_water_goal = on_settings_water_goal,
         .user_data = app,
     };
     app->settings = blink_settings_new(&settings_cbs);

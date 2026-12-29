@@ -3,12 +3,14 @@
 #include <gdk/gdkkeysyms.h>
 #include <gtk/gtk.h>
 #include <stdlib.h>
+#include "hydration.h"
 
 struct BlinkSettings {
     GtkWidget *window;
     GtkWidget *work_spin;
     GtkWidget *break_spin;
     GtkWidget *snooze_spin;
+    GtkWidget *water_spin;
     GtkWidget *sound_switch;
     GtkWidget *strict_switch;
     GtkWidget *stretch_switch;
@@ -16,6 +18,7 @@ struct BlinkSettings {
     GtkWidget *autostart_switch;
     BlinkConfig draft;
     BlinkSettingsCallbacks callbacks;
+    int water_goal_ml;
 };
 
 static double clamp_double(double val, double min_val, double max_val) {
@@ -114,6 +117,14 @@ static void on_save_clicked(GtkButton *button, gpointer user_data) {
     gtk_spin_button_update(GTK_SPIN_BUTTON(settings->work_spin));
     gtk_spin_button_update(GTK_SPIN_BUTTON(settings->break_spin));
     gtk_spin_button_update(GTK_SPIN_BUTTON(settings->snooze_spin));
+    gtk_spin_button_update(GTK_SPIN_BUTTON(settings->water_spin));
+
+    if (settings->callbacks.on_water_goal != NULL) {
+        settings->callbacks.on_water_goal(
+            gtk_spin_button_get_value_as_int(
+                GTK_SPIN_BUTTON(settings->water_spin)),
+            settings->callbacks.user_data);
+    }
 
     BlinkConfig saved = settings->draft;
     saved.work_seconds =
@@ -158,6 +169,12 @@ BlinkSettings *blink_settings_new(const BlinkSettingsCallbacks *callbacks) {
     }
     blink_config_set_defaults(&settings->draft);
     return settings;
+}
+
+void blink_settings_set_water_goal(BlinkSettings *settings, int goal_ml) {
+    if (settings != NULL) {
+        settings->water_goal_ml = goal_ml;
+    }
 }
 
 void blink_settings_show(BlinkSettings *settings, const BlinkConfig *current) {
@@ -230,6 +247,10 @@ void blink_settings_show(BlinkSettings *settings, const BlinkConfig *current) {
     settings->snooze_spin =
         add_spin_row(GTK_GRID(durations_grid), 2, "Snooze duration (minutes)",
                      1, 60, 1, snooze_mins);
+    settings->water_spin =
+        add_spin_row(GTK_GRID(durations_grid), 3, "Daily water goal (ml)",
+                     HYDRATION_MIN_GOAL_ML, HYDRATION_MAX_GOAL_ML,
+                     HYDRATION_GLASS_ML, settings->water_goal_ml);
 
     gtk_box_pack_start(GTK_BOX(root), durations_card, FALSE, FALSE, 0);
 
