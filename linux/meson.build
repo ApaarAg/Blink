@@ -79,6 +79,14 @@ test_hydration = executable(
 )
 test('hydration', test_hydration)
 
+test_hydration_store = executable(
+  'test_hydration_store',
+  files('tests/test_hydration_store.c', 'src/hydration_store.c', 'src/hydration.c'),
+  include_directories: include_directories('src'),
+  dependencies: [glib_dep],
+)
+test('hydration_store', test_hydration_store)
+
 test_display_backend = executable(
   'test_display_backend',
   files('tests/test_display_backend.c', 'src/display_backend.c'),
