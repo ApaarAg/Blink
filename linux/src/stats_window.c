@@ -1,6 +1,7 @@
 #include "stats_window.h"
 
 #include <gdk/gdkkeysyms.h>
+#include <glib/gi18n.h>
 #include <gtk/gtk.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,19 +32,20 @@ static void format_active_time(int64_t seconds, char *buf, size_t buf_size) {
         seconds = 0;
     }
     if (seconds >= 3600) {
-        snprintf(buf, buf_size, "%lldh %02lldm", (long long)(seconds / 3600),
+        /* Translators: hours and minutes, e.g. "2h 05m". */
+        snprintf(buf, buf_size, _("%lldh %02lldm"), (long long)(seconds / 3600),
                  (long long)((seconds % 3600) / 60));
     } else if (seconds >= 60) {
         int64_t mins = seconds / 60;
         int64_t secs = seconds % 60;
         if (secs == 0) {
-            snprintf(buf, buf_size, "%lldm", (long long)mins);
+            snprintf(buf, buf_size, _("%lldm"), (long long)mins);
         } else {
-            snprintf(buf, buf_size, "%lldm %02llds", (long long)mins,
+            snprintf(buf, buf_size, _("%lldm %02llds"), (long long)mins,
                      (long long)secs);
         }
     } else {
-        snprintf(buf, buf_size, "%llds", (long long)seconds);
+        snprintf(buf, buf_size, _("%llds"), (long long)seconds);
     }
 }
 
@@ -112,13 +114,13 @@ static void fill_day_row(const DayRowWidgets *w,
                          int64_t completed,
                          int64_t skipped,
                          int64_t snoozed) {
-    char buf[32];
+    char buf[64];
     gtk_label_set_text(GTK_LABEL(w->date), date_text);
 
     if (active_s > 0) {
         format_active_time(active_s, buf, sizeof(buf));
     } else {
-        snprintf(buf, sizeof(buf), "0s");
+        format_active_time(0, buf, sizeof(buf));
     }
     gtk_label_set_text(GTK_LABEL(w->active), buf);
 
@@ -143,7 +145,7 @@ static void populate_stats(BlinkStatsWindow *sw, const BlinkStats *stats) {
     int64_t skipped = today != NULL ? today->skipped_breaks : 0;
     int64_t snoozed = today != NULL ? today->snoozed_breaks : 0;
 
-    char buf[32];
+    char buf[64];
     format_active_time(active_s, buf, sizeof(buf));
     gtk_label_set_text(GTK_LABEL(sw->active_label), buf);
 
@@ -169,9 +171,10 @@ static void populate_stats(BlinkStatsWindow *sw, const BlinkStats *stats) {
     for (int i = 0; i < BLINK_STATS_WEEK_DAYS; i++) {
         const BlinkDailyStats *d = &week[BLINK_STATS_WEEK_DAYS - 1 - i];
         blink_date_format(d->date, date_buf, sizeof(date_buf));
-        char label[32];
+        char label[64];
         if (i == 0) {
-            snprintf(label, sizeof(label), "%s (today)", date_buf);
+            /* Translators: %s is a date such as 2026-12-31. */
+            snprintf(label, sizeof(label), _("%s (today)"), date_buf);
         } else {
             snprintf(label, sizeof(label), "%s", date_buf);
         }
@@ -185,7 +188,7 @@ static void populate_stats(BlinkStatsWindow *sw, const BlinkStats *stats) {
         total_snoozed += d->snoozed_breaks;
     }
 
-    fill_day_row(&sw->total_row, "7-day total", total_active, total_completed,
+    fill_day_row(&sw->total_row, _("7-day total"), total_active, total_completed,
                  total_skipped, total_snoozed);
 }
 
@@ -232,7 +235,7 @@ void blink_stats_window_show(BlinkStatsWindow *sw, const BlinkStats *stats) {
     }
 
     GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(GTK_WINDOW(win), "Blink Stats");
+    gtk_window_set_title(GTK_WINDOW(win), _("Blink Stats"));
     gtk_window_set_resizable(GTK_WINDOW(win), FALSE);
     gtk_window_set_position(GTK_WINDOW(win), GTK_WIN_POS_CENTER);
     gtk_window_set_default_size(GTK_WINDOW(win), 480, -1);
@@ -245,7 +248,7 @@ void blink_stats_window_show(BlinkStatsWindow *sw, const BlinkStats *stats) {
 
     GtkWidget *header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
     GtkWidget *title_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
-    GtkWidget *title = gtk_label_new("Stats");
+    GtkWidget *title = gtk_label_new(_("Stats"));
     gtk_widget_set_halign(title, GTK_ALIGN_START);
     gtk_style_context_add_class(gtk_widget_get_style_context(title),
                                 "blink-dialog-title");
@@ -273,11 +276,11 @@ void blink_stats_window_show(BlinkStatsWindow *sw, const BlinkStats *stats) {
     GtkWidget *hero_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     gtk_style_context_add_class(gtk_widget_get_style_context(hero_card),
                                 "blink-card");
-    GtkWidget *hero_heading = gtk_label_new("ACTIVE SCREEN TIME");
+    GtkWidget *hero_heading = gtk_label_new(_("ACTIVE SCREEN TIME"));
     gtk_widget_set_halign(hero_heading, GTK_ALIGN_START);
     gtk_style_context_add_class(gtk_widget_get_style_context(hero_heading),
                                 "blink-section-label");
-    sw->active_label = gtk_label_new("0s");
+    sw->active_label = gtk_label_new("");
     gtk_widget_set_halign(sw->active_label, GTK_ALIGN_START);
     gtk_style_context_add_class(gtk_widget_get_style_context(sw->active_label),
                                 "blink-stat-hero");
@@ -289,7 +292,7 @@ void blink_stats_window_show(BlinkStatsWindow *sw, const BlinkStats *stats) {
     GtkWidget *breaks_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_style_context_add_class(gtk_widget_get_style_context(breaks_card),
                                 "blink-card");
-    GtkWidget *breaks_heading = gtk_label_new("BREAKS");
+    GtkWidget *breaks_heading = gtk_label_new(_("BREAKS"));
     gtk_widget_set_halign(breaks_heading, GTK_ALIGN_START);
     gtk_style_context_add_class(gtk_widget_get_style_context(breaks_heading),
                                 "blink-section-label");
@@ -298,16 +301,16 @@ void blink_stats_window_show(BlinkStatsWindow *sw, const BlinkStats *stats) {
     GtkWidget *today_grid = gtk_grid_new();
     gtk_grid_set_row_spacing(GTK_GRID(today_grid), 10);
     gtk_grid_set_column_spacing(GTK_GRID(today_grid), 24);
-    sw->completed_label = add_metric_row(GTK_GRID(today_grid), 0, "Completed",
+    sw->completed_label = add_metric_row(GTK_GRID(today_grid), 0, _("Completed"),
                                          "blink-stat-value-accent");
     sw->skipped_label =
-        add_metric_row(GTK_GRID(today_grid), 1, "Skipped", "blink-stat-value");
+        add_metric_row(GTK_GRID(today_grid), 1, _("Skipped"), "blink-stat-value");
     sw->snoozed_label =
-        add_metric_row(GTK_GRID(today_grid), 2, "Snoozed", "blink-stat-value");
+        add_metric_row(GTK_GRID(today_grid), 2, _("Snoozed"), "blink-stat-value");
     gtk_box_pack_start(GTK_BOX(breaks_card), today_grid, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(today_box), breaks_card, FALSE, FALSE, 0);
 
-    gtk_stack_add_titled(GTK_STACK(stack), today_box, "today", "Today");
+    gtk_stack_add_titled(GTK_STACK(stack), today_box, "today", _("Today"));
 
     /* 7-day view */
     GtkWidget *week_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
@@ -319,23 +322,23 @@ void blink_stats_window_show(BlinkStatsWindow *sw, const BlinkStats *stats) {
 
     gtk_grid_attach(
         GTK_GRID(week_grid),
-        make_cell("DATE", GTK_ALIGN_START, "blink-table-header", false), 0, 0,
+        make_cell(_("DATE"), GTK_ALIGN_START, "blink-table-header", false), 0, 0,
         1, 1);
     gtk_grid_attach(
         GTK_GRID(week_grid),
-        make_cell("ACTIVE", GTK_ALIGN_END, "blink-table-header", false), 1, 0,
+        make_cell(_("ACTIVE"), GTK_ALIGN_END, "blink-table-header", false), 1, 0,
         1, 1);
     gtk_grid_attach(
         GTK_GRID(week_grid),
-        make_cell("DONE", GTK_ALIGN_END, "blink-table-header", false), 2, 0, 1,
+        make_cell(_("DONE"), GTK_ALIGN_END, "blink-table-header", false), 2, 0, 1,
         1);
     gtk_grid_attach(
         GTK_GRID(week_grid),
-        make_cell("SKIP", GTK_ALIGN_END, "blink-table-header", false), 3, 0, 1,
+        make_cell(_("SKIP"), GTK_ALIGN_END, "blink-table-header", false), 3, 0, 1,
         1);
     gtk_grid_attach(
         GTK_GRID(week_grid),
-        make_cell("SNOOZE", GTK_ALIGN_END, "blink-table-header", false), 4, 0,
+        make_cell(_("SNOOZE"), GTK_ALIGN_END, "blink-table-header", false), 4, 0,
         1, 1);
 
     for (int i = 0; i < BLINK_STATS_WEEK_DAYS; i++) {
@@ -352,9 +355,9 @@ void blink_stats_window_show(BlinkStatsWindow *sw, const BlinkStats *stats) {
                                    "blink-table-total");
 
     gtk_box_pack_start(GTK_BOX(week_card), week_grid, TRUE, TRUE, 0);
-    gtk_stack_add_titled(GTK_STACK(stack), week_card, "week", "7 days");
+    gtk_stack_add_titled(GTK_STACK(stack), week_card, "week", _("7 days"));
 
-    GtkWidget *close_btn = gtk_button_new_with_label("Close");
+    GtkWidget *close_btn = gtk_button_new_with_label(_("Close"));
     gtk_widget_set_halign(close_btn, GTK_ALIGN_END);
     gtk_style_context_add_class(gtk_widget_get_style_context(close_btn),
                                 "blink-btn");

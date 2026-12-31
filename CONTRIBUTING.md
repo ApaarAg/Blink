@@ -49,11 +49,11 @@ Every eligible PR must have the exact lowercase labels added **before** it is me
 
 ```bash
 # Manjaro / Arch
-sudo pacman -S --needed meson ninja pkgconf glib2 gtk3 \
+sudo pacman -S --needed meson ninja pkgconf gettext glib2 gtk3 \
   libayatana-appindicator libx11 libxss libcanberra
 
 # Debian / Ubuntu
-sudo apt install meson ninja-build pkg-config libglib2.0-dev libgtk-3-dev \
+sudo apt install meson ninja-build pkg-config gettext libglib2.0-dev libgtk-3-dev \
   libayatana-appindicator3-dev libx11-dev libxss-dev libcanberra-dev \
   desktop-file-utils appstream
 ```
@@ -108,6 +108,40 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
    - Briefly describe what changed and how you tested it.
    - Include screenshots or a short screen recording for UI changes.
 6. Respond to review feedback on the PR. Keep everything on GitHub or the Discord project forum.
+
+---
+
+## Translating Blink
+
+English is the default and the fallback for anything not translated yet. You don't need to translate every string to open a PR.
+
+### Linux (gettext)
+
+You need the `gettext` package in addition to the build dependencies above. The steps below use `de` (German); replace it with your [language code](https://www.gnu.org/software/gettext/manual/html_node/Usual-Language-Codes.html), such as `hi` or `pt_BR`.
+
+1. Generate the template and create your translation file:
+   ```bash
+   meson setup linux/build linux
+   meson compile -C linux/build blink-pot
+   msginit --no-translator --locale=de --input=linux/po/blink.pot --output-file=linux/po/de.po
+   ```
+2. Add `de` on its own line in `linux/po/LINGUAS`.
+3. Fill in the `msgstr` lines in `linux/po/de.po`. Keep placeholders such as `%s` and `%lld` in the same order as the English text.
+4. Check the file, then install to a temporary folder and try it (your system needs the locale installed):
+   ```bash
+   msgfmt --check --statistics -o /dev/null linux/po/de.po
+   meson setup linux/build-de linux --prefix=/tmp/blink-de
+   meson install -C linux/build-de
+   LC_ALL=de_DE.UTF-8 /tmp/blink-de/bin/blink
+   ```
+
+To bring existing translations up to date after strings change, run `meson compile -C linux/build blink-update-po`.
+
+When you add visible text to `linux/src/`, wrap it in `_("...")` (or `ngettext()` for counts), and list any new source file in `linux/po/POTFILES`. `timer.c` does not use gettext, so mark its strings with `N_("...")` and translate them where they are shown.
+
+### Android
+
+Copy `android/app/src/main/res/values/strings.xml` to `values-<language>/strings.xml` (for example `values-de/`) and translate the text inside each element. Keep the `name` attributes and placeholders such as `%1$s` unchanged. Android picks the language from the system settings. New visible text belongs in `values/strings.xml`, not in Kotlin code.
 
 ---
 

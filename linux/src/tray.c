@@ -1,5 +1,6 @@
 #include "tray.h"
 
+#include <glib/gi18n.h>
 #include <gtk/gtk.h>
 #include <libayatana-appindicator/app-indicator.h>
 #include <stdbool.h>
@@ -14,8 +15,8 @@ struct BlinkTray {
     GtkWidget *pause_item;
     GtkWidget *break_now_item;
     BlinkTrayCallbacks callbacks;
-    char last_label[32];
-    char last_status[64];
+    char last_label[64];
+    char last_status[192];
     bool last_paused;
     bool last_in_break;
     bool has_state;
@@ -126,29 +127,29 @@ BlinkTray *blink_tray_new(const BlinkTrayCallbacks *callbacks) {
 
     tray->menu = gtk_menu_new();
 
-    tray->status_item = gtk_menu_item_new_with_label("Next break in --:--");
+    tray->status_item = gtk_menu_item_new_with_label(_("Next break in --:--"));
     gtk_widget_set_sensitive(tray->status_item, FALSE);
     gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), tray->status_item);
 
     gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu),
                           gtk_separator_menu_item_new());
 
-    tray->pause_item = gtk_menu_item_new_with_label("Pause");
+    tray->pause_item = gtk_menu_item_new_with_label(_("Pause"));
     g_signal_connect(tray->pause_item, "activate",
                      G_CALLBACK(on_pause_activate), tray);
     gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), tray->pause_item);
 
-    GtkWidget *pause_30m_item = gtk_menu_item_new_with_label("Pause for 30 min");
+    GtkWidget *pause_30m_item = gtk_menu_item_new_with_label(_("Pause for 30 min"));
     g_signal_connect(pause_30m_item, "activate",
                      G_CALLBACK(on_pause_30m_activate), tray);
     gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), pause_30m_item);
 
-    GtkWidget *pause_1h_item = gtk_menu_item_new_with_label("Pause for 1 hour");
+    GtkWidget *pause_1h_item = gtk_menu_item_new_with_label(_("Pause for 1 hour"));
     g_signal_connect(pause_1h_item, "activate",
                      G_CALLBACK(on_pause_1h_activate), tray);
     gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), pause_1h_item);
 
-    tray->break_now_item = gtk_menu_item_new_with_label("Break now");
+    tray->break_now_item = gtk_menu_item_new_with_label(_("Break now"));
     g_signal_connect(tray->break_now_item, "activate",
                      G_CALLBACK(on_break_now_activate), tray);
     gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), tray->break_now_item);
@@ -156,17 +157,17 @@ BlinkTray *blink_tray_new(const BlinkTrayCallbacks *callbacks) {
     gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu),
                           gtk_separator_menu_item_new());
 
-    GtkWidget *stats_item = gtk_menu_item_new_with_label("Stats\xe2\x80\xa6");
+    GtkWidget *stats_item = gtk_menu_item_new_with_label(_("Stats…"));
     g_signal_connect(stats_item, "activate", G_CALLBACK(on_stats_activate),
                      tray);
     gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), stats_item);
 
-    GtkWidget *settings_item = gtk_menu_item_new_with_label("Settings\xe2\x80\xa6");
+    GtkWidget *settings_item = gtk_menu_item_new_with_label(_("Settings…"));
     g_signal_connect(settings_item, "activate",
                      G_CALLBACK(on_settings_activate), tray);
     gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), settings_item);
 
-    GtkWidget *quit_item = gtk_menu_item_new_with_label("Quit");
+    GtkWidget *quit_item = gtk_menu_item_new_with_label(_("Quit"));
     g_signal_connect(quit_item, "activate", G_CALLBACK(on_quit_activate), tray);
     gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), quit_item);
 
@@ -181,10 +182,11 @@ static void format_tray_remaining(int64_t seconds,
     if (seconds > 60) {
         int64_t mins = (seconds + 59) / 60;
         if (mins >= 60) {
-            snprintf(buf, buf_size, "%lldh %02lldm", (long long)(mins / 60),
+            /* Translators: hours and minutes, e.g. "2h 05m". */
+            snprintf(buf, buf_size, _("%lldh %02lldm"), (long long)(mins / 60),
                      (long long)(mins % 60));
         } else {
-            snprintf(buf, buf_size, "%lldm", (long long)mins);
+            snprintf(buf, buf_size, _("%lldm"), (long long)mins);
         }
         return;
     }
@@ -201,58 +203,58 @@ void blink_tray_update(BlinkTray *tray,
         return;
     }
 
-    char time_buf[24];
+    char time_buf[48];
     format_tray_remaining(remaining_seconds, time_buf, sizeof(time_buf));
 
-    char label[32];
-    char status[64];
+    char label[64];
+    char status[192];
 
     switch (state) {
     case BLINK_TIMER_BREAK:
         snprintf(label, sizeof(label), "%s", time_buf);
-        snprintf(status, sizeof(status), "Break in progress \xe2\x80\x94 %s",
+        snprintf(status, sizeof(status), _("Break in progress — %s"),
                  time_buf);
         break;
     case BLINK_TIMER_SNOOZED:
         if (break_deferred) {
-            snprintf(label, sizeof(label), "Delayed");
-            snprintf(status, sizeof(status), "Break delayed (fullscreen)");
+            snprintf(label, sizeof(label), _("Delayed"));
+            snprintf(status, sizeof(status), _("Break delayed (fullscreen)"));
         } else {
             snprintf(label, sizeof(label), "%s", time_buf);
-            snprintf(status, sizeof(status), "Snoozed \xe2\x80\x94 break in %s",
+            snprintf(status, sizeof(status), _("Snoozed — break in %s"),
                      time_buf);
         }
         break;
     case BLINK_TIMER_PAUSED:
         if ((pause_reasons & BLINK_PAUSE_LOCK) != 0) {
-            snprintf(label, sizeof(label), "Locked");
+            snprintf(label, sizeof(label), _("Locked"));
             snprintf(status, sizeof(status),
-                     "Screen locked \xe2\x80\x94 %s left", time_buf);
+                     _("Screen locked — %s left"), time_buf);
         } else if ((pause_reasons & BLINK_PAUSE_MANUAL) != 0) {
-            snprintf(label, sizeof(label), "Paused");
+            snprintf(label, sizeof(label), _("Paused"));
             if (pause_remaining_seconds > 0) {
-                char pause_buf[24];
+                char pause_buf[48];
                 format_tray_remaining(pause_remaining_seconds, pause_buf,
                                       sizeof(pause_buf));
-                snprintf(status, sizeof(status), "Paused for %s", pause_buf);
+                snprintf(status, sizeof(status), _("Paused for %s"), pause_buf);
             } else {
-                snprintf(status, sizeof(status), "Paused \xe2\x80\x94 %s left",
+                snprintf(status, sizeof(status), _("Paused — %s left"),
                          time_buf);
             }
         } else {
-            snprintf(label, sizeof(label), "Idle");
+            snprintf(label, sizeof(label), _("Idle"));
             snprintf(status, sizeof(status),
-                     "Paused (idle) \xe2\x80\x94 %s left", time_buf);
+                     _("Paused (idle) — %s left"), time_buf);
         }
         break;
     case BLINK_TIMER_WORK:
     default:
         if (break_deferred) {
-            snprintf(label, sizeof(label), "Delayed");
-            snprintf(status, sizeof(status), "Break delayed (fullscreen)");
+            snprintf(label, sizeof(label), _("Delayed"));
+            snprintf(status, sizeof(status), _("Break delayed (fullscreen)"));
         } else {
             snprintf(label, sizeof(label), "%s", time_buf);
-            snprintf(status, sizeof(status), "Next break in %s", time_buf);
+            snprintf(status, sizeof(status), _("Next break in %s"), time_buf);
         }
         break;
     }
@@ -270,7 +272,7 @@ void blink_tray_update(BlinkTray *tray,
     bool paused = (pause_reasons & BLINK_PAUSE_MANUAL) != 0;
     if (!tray->has_state || tray->last_paused != paused) {
         gtk_menu_item_set_label(GTK_MENU_ITEM(tray->pause_item),
-                                paused ? "Resume" : "Pause");
+                                paused ? _("Resume") : _("Pause"));
         tray->last_paused = paused;
     }
 

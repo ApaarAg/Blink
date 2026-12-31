@@ -1,5 +1,9 @@
 #include "timer.h"
 
+/* Marks strings for xgettext. The timer has no gettext dependency, so the UI
+ * translates these when it shows them. */
+#define N_(text) text
+
 #include <limits.h>
 #include <stdio.h>
 #include <time.h>
@@ -131,13 +135,13 @@ bool blink_timer_config_from_seconds(BlinkTimerConfig *out,
 }
 
 bool blink_timer_movement_break_active(const BlinkTimer *timer) { return timer != NULL && timer->movement_break_active && timer->state == BLINK_TIMER_BREAK; }
-const char *blink_timer_movement_safety_text(void) { return "Move gently. Stop any cue that causes pain, numbness, dizziness, or sharp discomfort. Skip movements that do not suit your body. This guidance is general information and is not medical advice."; }
+const char *blink_timer_movement_safety_text(void) { return N_("Move gently. Stop any cue that causes pain, numbness, dizziness, or sharp discomfort. Skip movements that do not suit your body. This guidance is general information and is not medical advice."); }
 const char *blink_timer_movement_cue(const BlinkTimer *timer, int64_t now_ms) {
     static const char *const cues[] = {
-        "Step 1 of 4. Neck tilt. Slowly tilt your head toward one shoulder. Switch sides halfway. Keep the range small and comfortable.",
-        "Step 2 of 4. Shoulder roll. Roll both shoulders slowly in a comfortable circle. Breathe slowly and keep your neck relaxed.",
-        "Step 3 of 4. Wrist stretch. Extend one arm and gently draw the fingers back with the other hand. Switch sides halfway. Use light pressure only.",
-        "Step 4 of 4. Stand and walk. Stand if you are able. Walk at an easy pace and look far away. Sit again if you feel unsteady."
+        N_("Step 1 of 4. Neck tilt. Slowly tilt your head toward one shoulder. Switch sides halfway. Keep the range small and comfortable."),
+        N_("Step 2 of 4. Shoulder roll. Roll both shoulders slowly in a comfortable circle. Breathe slowly and keep your neck relaxed."),
+        N_("Step 3 of 4. Wrist stretch. Extend one arm and gently draw the fingers back with the other hand. Switch sides halfway. Use light pressure only."),
+        N_("Step 4 of 4. Stand and walk. Stand if you are able. Walk at an easy pace and look far away. Sit again if you feel unsteady.")
     };
     if (!blink_timer_movement_break_active(timer)) return cues[0];
     int64_t elapsed_ms = now_ms > timer->phase_started_ms ? now_ms - timer->phase_started_ms : 0;
@@ -773,12 +777,12 @@ void blink_timer_format_remaining(int64_t seconds, char *buf, size_t buf_size) {
 }
 
 static const char *const BLINK_BREAK_PROMPTS[] = {
-    "Look far away and blink.",
-    "Blink slowly a few times.",
-    "Relax your shoulders and unclench your jaw.",
-    "Soften your gaze on a distant object.",
-    "Rest your eyes closed for a moment.",
-    "Check your posture and drop your shoulders.",
+    N_("Look far away and blink."),
+    N_("Blink slowly a few times."),
+    N_("Relax your shoulders and unclench your jaw."),
+    N_("Soften your gaze on a distant object."),
+    N_("Rest your eyes closed for a moment."),
+    N_("Check your posture and drop your shoulders."),
 };
 
 size_t blink_timer_break_prompt_count(void) {

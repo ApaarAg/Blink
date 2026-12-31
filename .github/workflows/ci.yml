@@ -19,6 +19,7 @@ jobs:
             meson \
             ninja-build \
             pkg-config \
+            gettext \
             libglib2.0-dev \
             libgtk-3-dev \
             libgtk-layer-shell-dev \

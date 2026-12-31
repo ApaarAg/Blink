@@ -11,6 +11,13 @@ project(
 )
 
 add_project_arguments('-D_POSIX_C_SOURCE=200809L', language: 'c')
+add_project_arguments(
+  '-DGETTEXT_PACKAGE="blink"',
+  '-DBLINK_LOCALEDIR="@0@"'.format(
+    get_option('prefix') / get_option('localedir'),
+  ),
+  language: 'c',
+)
 
 glib_dep = dependency('glib-2.0')
 gio_dep = dependency('gio-2.0')
@@ -128,6 +135,8 @@ install_data(
   'data/icons/blink-tray-symbolic.svg',
   install_dir: get_option('datadir') / 'icons' / 'hicolor' / 'scalable' / 'status',
 )
+
+subdir('po')
 
 gnome.post_install(
   gtk_update_icon_cache: true,

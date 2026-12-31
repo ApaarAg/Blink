@@ -4,6 +4,7 @@
 
 #include <errno.h>
 #include <gio/gio.h>
+#include <glib/gi18n.h>
 #include <glib/gstdio.h>
 #include <string.h>
 
@@ -273,7 +274,8 @@ GVariant *blink_background_portal_options(bool enabled, const char *handle_token
     g_variant_builder_add(&builder, "{sv}", "handle_token",
                           g_variant_new_string(handle_token));
     g_variant_builder_add(&builder, "{sv}", "reason",
-                          g_variant_new_string("Start Blink when you log in so eye break reminders run automatically."));
+                          g_variant_new_string(
+                              _("Start Blink when you log in so eye break reminders run automatically.")));
     g_variant_builder_add(&builder, "{sv}", "autostart",
                           g_variant_new_boolean(enabled));
     g_variant_builder_add(&builder, "{sv}", "dbus-activatable",

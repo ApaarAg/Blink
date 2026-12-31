@@ -11,7 +11,9 @@
 #include <canberra.h>
 #include <gio/gio.h>
 #include <glib-unix.h>
+#include <glib/gi18n.h>
 #include <gtk/gtk.h>
+#include <locale.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -120,12 +122,12 @@ static void play_break_sound(BlinkApp *app) {
     if (app->sound_ctx != NULL) {
         int rc = ca_context_play(app->sound_ctx, 0, CA_PROP_EVENT_ID,
                                  "complete", CA_PROP_EVENT_DESCRIPTION,
-                                 "Eye break started", NULL);
+                                 _("Eye break started"), NULL);
         if (rc == CA_SUCCESS) {
             return;
         }
         rc = ca_context_play(app->sound_ctx, 0, CA_PROP_EVENT_ID, "bell",
-                             CA_PROP_EVENT_DESCRIPTION, "Eye break started",
+                             CA_PROP_EVENT_DESCRIPTION, _("Eye break started"),
                              NULL);
         if (rc == CA_SUCCESS) {
             return;
@@ -202,9 +204,9 @@ static void send_stretch_notification(BlinkApp *app) {
         "Notify",
         g_variant_new("(susssasa{sv}i)", "Blink",
                       (guint32)app->stretch_notif_id, "xsi-eye-symbolic",
-                      "Time to stand up and stretch",
-                      "You have been active for 60 minutes. Roll your "
-                      "shoulders and walk around briefly.",
+                      _("Time to stand up and stretch"),
+                      _("You have been active for 60 minutes. Roll your "
+                        "shoulders and walk around briefly."),
                       &actions_builder, &hints_builder, 10000),
         G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, 1000,
         app->dbus_cancellable, on_stretch_notify_done, app);
@@ -246,8 +248,8 @@ static void handle_timer_event(BlinkApp *app,
         play_break_sound(app);
         blink_overlay_set_cue_text(
             app->overlay,
-            blink_timer_break_prompt(app->config.rotating_prompts,
-                                     app->break_prompt_index));
+            _(blink_timer_break_prompt(app->config.rotating_prompts,
+                                       app->break_prompt_index)));
         if (app->config.rotating_prompts) {
             app->break_prompt_index++;
         }
@@ -432,7 +434,14 @@ static gboolean on_timer_tick(gpointer user_data) {
 
     if (event == BLINK_TIMER_EVENT_NONE &&
         blink_timer_state(&app->timer) == BLINK_TIMER_BREAK) {
-        if (blink_timer_movement_break_active(&app->timer)) { char movement_text[512]; snprintf(movement_text, sizeof(movement_text), "%s %s", blink_timer_movement_cue(&app->timer, now_ms), blink_timer_movement_safety_text()); blink_overlay_set_cue_text(app->overlay, movement_text); }
+        if (blink_timer_movement_break_active(&app->timer)) {
+            char *movement_text =
+                g_strdup_printf("%s %s",
+                                _(blink_timer_movement_cue(&app->timer, now_ms)),
+                                _(blink_timer_movement_safety_text()));
+            blink_overlay_set_cue_text(app->overlay, movement_text);
+            g_free(movement_text);
+        }
         blink_overlay_update(app->overlay,
                              blink_timer_remaining_seconds(&app->timer, now_ms),
                              compute_progress(&app->timer, now_ms));
@@ -672,7 +681,7 @@ static gint on_handle_local_options(GApplication *gapp,
          app->cli_idle_pause_seconds < 1) ||
         (app->cli_idle_reset_seconds != -1 &&
          app->cli_idle_reset_seconds < 1)) {
-        g_printerr("blink: interval options must be positive integers (>= 1)\n");
+        g_printerr(_("blink: interval options must be positive integers (>= 1)\n"));
         return 1;
     }
 
@@ -680,7 +689,7 @@ static gint on_handle_local_options(GApplication *gapp,
         app->cli_idle_reset_seconds != -1 &&
         app->cli_idle_reset_seconds < app->cli_idle_pause_seconds) {
         g_printerr(
-            "blink: idle-reset-seconds must be >= idle-pause-seconds\n");
+            _("blink: idle-reset-seconds must be >= idle-pause-seconds\n"));
         return 1;
     }
 
@@ -898,6 +907,11 @@ static void on_shutdown(GApplication *gapp, gpointer user_data) {
 }
 
 int main(int argc, char **argv) {
+    setlocale(LC_ALL, "");
+    bindtextdomain(GETTEXT_PACKAGE, BLINK_LOCALEDIR);
+    bind_textdomain_codeset(GETTEXT_PACKAGE, "UTF-8");
+    textdomain(GETTEXT_PACKAGE);
+
     BlinkApp app = {
         .cli_work_seconds = -1,
         .cli_break_seconds = -1,
@@ -909,18 +923,18 @@ int main(int argc, char **argv) {
 
     const GOptionEntry entries[] = {
         {"work-seconds", 'w', 0, G_OPTION_ARG_INT, &app.cli_work_seconds,
-         "Work interval in seconds (default: 1200)", "SEC"},
+         _("Work interval in seconds (default: 1200)"), _("SEC")},
         {"break-seconds", 'b', 0, G_OPTION_ARG_INT, &app.cli_break_seconds,
-         "Break duration in seconds (default: 20)", "SEC"},
+         _("Break duration in seconds (default: 20)"), _("SEC")},
         {"snooze-seconds", 's', 0, G_OPTION_ARG_INT, &app.cli_snooze_seconds,
-         "Snooze duration in seconds (default: 300)", "SEC"},
+         _("Snooze duration in seconds (default: 300)"), _("SEC")},
         {"idle-pause-seconds", 0, 0, G_OPTION_ARG_INT,
          &app.cli_idle_pause_seconds,
-         "Idle time before auto-pausing in seconds (default: 120)", "SEC"},
+         _("Idle time before auto-pausing in seconds (default: 120)"), _("SEC")},
         {"idle-reset-seconds", 0, 0, G_OPTION_ARG_INT,
          &app.cli_idle_reset_seconds,
-         "Idle time before resetting work cycle in seconds (default: 300)",
-         "SEC"},
+         _("Idle time before resetting work cycle in seconds (default: 300)"),
+         _("SEC")},
         {NULL},
     };
 

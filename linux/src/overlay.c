@@ -4,6 +4,7 @@
 #include "timer.h"
 
 #include <gdk/gdkkeysyms.h>
+#include <glib/gi18n.h>
 #include <gtk/gtk.h>
 #include <math.h>
 #include <stdio.h>
@@ -60,7 +61,7 @@ struct BlinkOverlay {
     bool fading_out;
     bool strict_mode;
     bool visible;
-    char cue_text[128];
+    char *cue_text; /* Already translated. */
     GtkWidget *warning_window;
     GtkWidget *warning_label;
     bool warning_layer_shell;
@@ -95,13 +96,15 @@ static void format_duration_words(int64_t seconds,
     }
     if (seconds % 60 == 0) {
         int64_t mins = seconds / 60;
-        snprintf(buf, buf_size, "%lld %s", (long long)mins,
-                 mins == 1 ? "minute" : "minutes");
+        snprintf(buf, buf_size, 
+                 ngettext("%lld minute", "%lld minutes", (gulong)mins),
+                 (long long)mins);
     } else if (seconds < 60) {
-        snprintf(buf, buf_size, "%lld %s", (long long)seconds,
-                 seconds == 1 ? "second" : "seconds");
+        snprintf(buf, buf_size, 
+                 ngettext("%lld second", "%lld seconds", (gulong)seconds),
+                 (long long)seconds);
     } else {
-        snprintf(buf, buf_size, "%lld min %lld s", (long long)(seconds / 60),
+        snprintf(buf, buf_size, _("%lld min %lld s"), (long long)(seconds / 60),
                  (long long)(seconds % 60));
     }
 }
@@ -109,13 +112,14 @@ static void format_duration_words(int64_t seconds,
 static void format_rule_text(const BlinkOverlay *overlay,
                              char *buf,
                              size_t buf_size) {
-    char work_buf[32];
-    char break_buf[32];
+    char work_buf[64];
+    char break_buf[64];
     format_duration_words(overlay->work_seconds, work_buf, sizeof(work_buf));
     format_duration_words(overlay->break_seconds, break_buf, sizeof(break_buf));
+    /* Translators: both %s are durations such as "20 minutes". */
     snprintf(buf, buf_size,
-             "20-20-20: Every %s, look at something 20 feet (6 m) away for "
-             "%s.",
+             _("20-20-20: Every %s, look at something 20 feet (6 m) away for "
+               "%s."),
              work_buf, break_buf);
 }
 
@@ -124,11 +128,11 @@ static void format_snooze_label(int64_t seconds, char *buf, size_t buf_size) {
         seconds = BLINK_DEFAULT_SNOOZE_SECONDS;
     }
     if (seconds % 60 == 0) {
-        snprintf(buf, buf_size, "Snooze %lld min", (long long)(seconds / 60));
+        snprintf(buf, buf_size, _("Snooze %lld min"), (long long)(seconds / 60));
     } else if (seconds < 60) {
-        snprintf(buf, buf_size, "Snooze %lld s", (long long)seconds);
+        snprintf(buf, buf_size, _("Snooze %lld s"), (long long)seconds);
     } else {
-        snprintf(buf, buf_size, "Snooze %lldm %llds", (long long)(seconds / 60),
+        snprintf(buf, buf_size, _("Snooze %lldm %llds"), (long long)(seconds / 60),
                  (long long)(seconds % 60));
     }
 }
@@ -441,7 +445,7 @@ static OverlayWindow *create_overlay_window(BlinkOverlay *overlay,
     gtk_widget_set_margin_end(root, margin_x);
 
     /* Top: 20-20-20 rule */
-    char rule_text[160];
+    char rule_text[512];
     format_rule_text(overlay, rule_text, sizeof(rule_text));
     GtkWidget *rule = gtk_label_new(rule_text);
     gtk_label_set_justify(GTK_LABEL(rule), GTK_JUSTIFY_CENTER);
@@ -490,7 +494,7 @@ static OverlayWindow *create_overlay_window(BlinkOverlay *overlay,
     GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
     gtk_widget_set_halign(actions, GTK_ALIGN_CENTER);
 
-    char snooze_label[48];
+    char snooze_label[128];
     format_snooze_label(overlay->snooze_seconds, snooze_label,
                         sizeof(snooze_label));
 
@@ -498,7 +502,7 @@ static OverlayWindow *create_overlay_window(BlinkOverlay *overlay,
     gtk_style_context_add_class(gtk_widget_get_style_context(snooze_btn),
                                 "blink-action");
 
-    GtkWidget *skip_btn = gtk_button_new_with_label("Skip");
+    GtkWidget *skip_btn = gtk_button_new_with_label(_("Skip"));
     gtk_style_context_add_class(gtk_widget_get_style_context(skip_btn),
                                 "blink-action");
     gtk_widget_set_can_default(skip_btn, FALSE);
@@ -508,7 +512,7 @@ static OverlayWindow *create_overlay_window(BlinkOverlay *overlay,
     gtk_box_pack_start(GTK_BOX(actions), skip_btn, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(actions), snooze_btn, FALSE, FALSE, 0);
 
-    GtkWidget *hint = gtk_label_new("Press Esc to dismiss");
+    GtkWidget *hint = gtk_label_new(_("Press Esc to dismiss"));
     gtk_style_context_add_class(gtk_widget_get_style_context(hint),
                                 "blink-hint");
 
@@ -771,8 +775,7 @@ BlinkOverlay *blink_overlay_new(const BlinkOverlayCallbacks *callbacks,
         snooze_seconds > 0 ? snooze_seconds : BLINK_DEFAULT_SNOOZE_SECONDS;
     overlay->last_remaining_seconds = 0;
     overlay->last_progress = 1.0;
-    snprintf(overlay->cue_text, sizeof(overlay->cue_text), "%s",
-             blink_timer_break_prompt(false, 0));
+    overlay->cue_text = g_strdup(_(blink_timer_break_prompt(false, 0)));
 
     overlay->windows = g_ptr_array_new();
     overlay->display = gdk_display_get_default();
@@ -807,7 +810,7 @@ void blink_overlay_set_snooze_seconds(BlinkOverlay *overlay,
         return;
     }
 
-    char snooze_label[48];
+    char snooze_label[128];
     format_snooze_label(overlay->snooze_seconds, snooze_label,
                         sizeof(snooze_label));
     for (guint i = 0; i < overlay->windows->len; i++) {
@@ -834,7 +837,7 @@ void blink_overlay_set_durations(BlinkOverlay *overlay,
         return;
     }
 
-    char rule_text[160];
+    char rule_text[512];
     format_rule_text(overlay, rule_text, sizeof(rule_text));
     for (guint i = 0; i < overlay->windows->len; i++) {
         OverlayWindow *ow = g_ptr_array_index(overlay->windows, i);
@@ -869,8 +872,10 @@ void blink_overlay_set_cue_text(BlinkOverlay *overlay, const char *cue_text) {
 
     const char *text = (cue_text != NULL && cue_text[0] != '\0')
                            ? cue_text
-                           : blink_timer_break_prompt(false, 0);
-    snprintf(overlay->cue_text, sizeof(overlay->cue_text), "%s", text);
+                           : _(blink_timer_break_prompt(false, 0));
+    char *copy = g_strdup(text);
+    g_free(overlay->cue_text);
+    overlay->cue_text = copy;
 
     if (overlay->windows == NULL) {
         return;
@@ -1044,8 +1049,8 @@ static void update_warning_text(BlinkOverlay *overlay,
     if (overlay->warning_label == NULL) {
         return;
     }
-    char buf[48];
-    snprintf(buf, sizeof(buf), "Break in %lld s",
+    char buf[128];
+    snprintf(buf, sizeof(buf), _("Break in %lld s"),
              (long long)(remaining_seconds > 0 ? remaining_seconds : 1));
     gtk_label_set_text(GTK_LABEL(overlay->warning_label), buf);
 }
@@ -1115,7 +1120,7 @@ void blink_overlay_show_warning(BlinkOverlay *overlay,
     gtk_label_set_attributes(GTK_LABEL(title), attrs);
     pango_attr_list_unref(attrs);
 
-    GtkWidget *sub = gtk_label_new("Look far away soon");
+    GtkWidget *sub = gtk_label_new(_("Look far away soon"));
     gtk_widget_set_halign(sub, GTK_ALIGN_START);
     gtk_style_context_add_class(gtk_widget_get_style_context(sub),
                                 "blink-warning-subtitle");
@@ -1202,5 +1207,6 @@ void blink_overlay_free(BlinkOverlay *overlay) {
         overlay->css_screen = NULL;
     }
 
+    g_free(overlay->cue_text);
     free(overlay);
 }

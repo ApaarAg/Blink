@@ -38,6 +38,7 @@ parts:
       - --buildtype=release
       - --prefix=/usr
     build-packages:
+      - gettext
       - libglib2.0-dev
       - libgtk-3-dev
       - libayatana-appindicator3-dev

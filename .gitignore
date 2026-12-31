@@ -24,3 +24,6 @@ compile_commands.json
 .cache/
 *.swp
 *~
+
+# Generated translation template
+/linux/po/*.pot

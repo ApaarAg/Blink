@@ -1,6 +1,7 @@
 #include "settings.h"
 
 #include <gdk/gdkkeysyms.h>
+#include <glib/gi18n.h>
 #include <gtk/gtk.h>
 #include <stdlib.h>
 
@@ -177,7 +178,7 @@ void blink_settings_show(BlinkSettings *settings, const BlinkConfig *current) {
     }
 
     GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(GTK_WINDOW(win), "Blink Settings");
+    gtk_window_set_title(GTK_WINDOW(win), _("Blink Settings"));
     gtk_window_set_resizable(GTK_WINDOW(win), FALSE);
     gtk_window_set_position(GTK_WINDOW(win), GTK_WIN_POS_CENTER);
     gtk_window_set_default_size(GTK_WINDOW(win), 420, -1);
@@ -189,12 +190,12 @@ void blink_settings_show(BlinkSettings *settings, const BlinkConfig *current) {
     gtk_container_add(GTK_CONTAINER(win), root);
 
     GtkWidget *header = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
-    GtkWidget *title = gtk_label_new("Settings");
+    GtkWidget *title = gtk_label_new(_("Settings"));
     gtk_widget_set_halign(title, GTK_ALIGN_START);
     gtk_style_context_add_class(gtk_widget_get_style_context(title),
                                 "blink-dialog-title");
     GtkWidget *subtitle =
-        gtk_label_new("Saved to ~/.config/blink/config.ini");
+        gtk_label_new(_("Saved to ~/.config/blink/config.ini"));
     gtk_widget_set_halign(subtitle, GTK_ALIGN_START);
     gtk_style_context_add_class(gtk_widget_get_style_context(subtitle),
                                 "blink-dialog-subtitle");
@@ -205,7 +206,7 @@ void blink_settings_show(BlinkSettings *settings, const BlinkConfig *current) {
     GtkWidget *durations_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_style_context_add_class(gtk_widget_get_style_context(durations_card),
                                 "blink-card");
-    GtkWidget *durations_heading = gtk_label_new("SCHEDULE");
+    GtkWidget *durations_heading = gtk_label_new(_("SCHEDULE"));
     gtk_widget_set_halign(durations_heading, GTK_ALIGN_START);
     gtk_style_context_add_class(
         gtk_widget_get_style_context(durations_heading), "blink-section-label");
@@ -222,13 +223,13 @@ void blink_settings_show(BlinkSettings *settings, const BlinkConfig *current) {
     double snooze_mins = (double)((settings->draft.snooze_seconds + 30) / 60);
 
     settings->work_spin =
-        add_spin_row(GTK_GRID(durations_grid), 0, "Work interval (minutes)", 1,
+        add_spin_row(GTK_GRID(durations_grid), 0, _("Work interval (minutes)"), 1,
                      120, 1, work_mins);
     settings->break_spin =
-        add_spin_row(GTK_GRID(durations_grid), 1, "Break duration (seconds)", 5,
+        add_spin_row(GTK_GRID(durations_grid), 1, _("Break duration (seconds)"), 5,
                      300, 5, (double)settings->draft.break_seconds);
     settings->snooze_spin =
-        add_spin_row(GTK_GRID(durations_grid), 2, "Snooze duration (minutes)",
+        add_spin_row(GTK_GRID(durations_grid), 2, _("Snooze duration (minutes)"),
                      1, 60, 1, snooze_mins);
 
     gtk_box_pack_start(GTK_BOX(root), durations_card, FALSE, FALSE, 0);
@@ -236,7 +237,7 @@ void blink_settings_show(BlinkSettings *settings, const BlinkConfig *current) {
     GtkWidget *prefs_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_style_context_add_class(gtk_widget_get_style_context(prefs_card),
                                 "blink-card");
-    GtkWidget *prefs_heading = gtk_label_new("PREFERENCES");
+    GtkWidget *prefs_heading = gtk_label_new(_("PREFERENCES"));
     gtk_widget_set_halign(prefs_heading, GTK_ALIGN_START);
     gtk_style_context_add_class(gtk_widget_get_style_context(prefs_heading),
                                 "blink-section-label");
@@ -248,20 +249,20 @@ void blink_settings_show(BlinkSettings *settings, const BlinkConfig *current) {
     gtk_box_pack_start(GTK_BOX(prefs_card), prefs_grid, FALSE, FALSE, 0);
 
     settings->sound_switch =
-        add_switch_row(GTK_GRID(prefs_grid), 0, "Play sound on break start",
+        add_switch_row(GTK_GRID(prefs_grid), 0, _("Play sound on break start"),
                        settings->draft.sound_enabled);
     settings->strict_switch =
-        add_switch_row(GTK_GRID(prefs_grid), 1, "Strict mode (hide Skip)",
+        add_switch_row(GTK_GRID(prefs_grid), 1, _("Strict mode (hide Skip)"),
                        settings->draft.strict_mode);
     settings->stretch_switch =
         add_switch_row(GTK_GRID(prefs_grid), 2,
-                       "Remind to stretch every 60 min",
+                       _("Remind to stretch every 60 min"),
                        settings->draft.stretch_reminder_enabled);
     settings->rotating_prompts_switch =
-        add_switch_row(GTK_GRID(prefs_grid), 3, "Rotate break prompts",
+        add_switch_row(GTK_GRID(prefs_grid), 3, _("Rotate break prompts"),
                        settings->draft.rotating_prompts);
     settings->autostart_switch =
-        add_switch_row(GTK_GRID(prefs_grid), 4, "Start on login",
+        add_switch_row(GTK_GRID(prefs_grid), 4, _("Start on login"),
                        settings->draft.start_on_login);
 
     gtk_box_pack_start(GTK_BOX(root), prefs_card, FALSE, FALSE, 0);
@@ -269,10 +270,10 @@ void blink_settings_show(BlinkSettings *settings, const BlinkConfig *current) {
     GtkWidget *buttons = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     gtk_widget_set_halign(buttons, GTK_ALIGN_END);
 
-    GtkWidget *cancel_btn = gtk_button_new_with_label("Cancel");
+    GtkWidget *cancel_btn = gtk_button_new_with_label(_("Cancel"));
     gtk_style_context_add_class(gtk_widget_get_style_context(cancel_btn),
                                 "blink-btn");
-    GtkWidget *save_btn = gtk_button_new_with_label("Save");
+    GtkWidget *save_btn = gtk_button_new_with_label(_("Save"));
     gtk_style_context_add_class(gtk_widget_get_style_context(save_btn),
                                 "blink-btn");
     gtk_style_context_add_class(gtk_widget_get_style_context(save_btn),
