@@ -58,6 +58,13 @@
     <string name="reset_after_screen_off">Reset after screen off</string>
     <string name="behavior">BEHAVIOR</string>
     <string name="break_chime_sound">Break chime sound</string>
+    <string name="test_sound">Test sound</string>
+    <string name="custom_break_chime">Custom break chime</string>
+    <string name="choose">Choose</string>
+    <string name="reset">Reset</string>
+    <string name="choose_break_chime">Choose break chime</string>
+    <string name="default_chime">Default chime</string>
+    <string name="custom_tone">Custom tone</string>
     <string name="strict_mode">Strict mode (hide Skip, keep ×/Back)</string>
     <string name="stretch_reminder">60-min stretch reminder</string>
     <string name="rotate_break_prompts">Rotate break prompts</string>

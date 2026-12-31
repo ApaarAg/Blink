@@ -10,8 +10,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -24,6 +22,7 @@ import androidx.core.content.ContextCompat
 import io.github.francescaclementine.blink.BreakActivity
 import io.github.francescaclementine.blink.MainActivity
 import io.github.francescaclementine.blink.R
+import io.github.francescaclementine.blink.core.AndroidBreakSoundController
 import io.github.francescaclementine.blink.core.BlinkConfig
 import io.github.francescaclementine.blink.core.BlinkConfigStore
 import io.github.francescaclementine.blink.core.BlinkEvent
@@ -45,6 +44,7 @@ class BlinkService : Service() {
     private lateinit var stats: BlinkStatsModel
     private lateinit var timer: BlinkTimer
     private lateinit var overlay: BlinkOverlayController
+    private lateinit var soundController: AndroidBreakSoundController
 
     private var lastStatsSaveMs = 0L
     private var receiverRegistered = false
@@ -94,6 +94,7 @@ class BlinkService : Service() {
             onSkip = { handleSkip() },
             onSnooze = { handleSnooze() },
         )
+        soundController = AndroidBreakSoundController(this, handler)
         createChannels()
 
         val filter = IntentFilter().apply {
@@ -338,11 +339,7 @@ class BlinkService : Service() {
 
     private fun playChimeIfEnabled() {
         if (!config.soundEnabled) return
-        runCatching {
-            val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 45)
-            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 160)
-            handler.postDelayed({ runCatching { tg.release() } }, 350L)
-        }
+        soundController.play(config.soundUri)
     }
 
     private fun enterForeground(notification: Notification) {
@@ -501,6 +498,7 @@ class BlinkService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(tickRunnable)
+        soundController.stop()
         overlay.dismiss()
         if (receiverRegistered) {
             runCatching { unregisterReceiver(screenReceiver) }

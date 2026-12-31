@@ -1,11 +1,15 @@
 package io.github.francescaclementine.blink
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.annotation.StringRes
@@ -70,12 +74,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.francescaclementine.blink.core.AndroidBreakSoundController
 import io.github.francescaclementine.blink.core.BlinkConfig
 import io.github.francescaclementine.blink.core.BlinkConfigStore
 import io.github.francescaclementine.blink.core.BlinkPhase
@@ -770,12 +777,35 @@ private fun SettingsScreen(
     var awayResetSeconds by remember(currentConfig) { mutableIntStateOf(currentConfig.awayResetSeconds) }
     var breakMode by remember(currentConfig) { mutableStateOf(currentConfig.breakMode) }
     var soundEnabled by remember(currentConfig) { mutableStateOf(currentConfig.soundEnabled) }
+    var soundUri by remember(currentConfig) { mutableStateOf(currentConfig.soundUri) }
     var strictMode by remember(currentConfig) { mutableStateOf(currentConfig.strictMode) }
     var stretchEnabled by remember(currentConfig) { mutableStateOf(currentConfig.stretchReminderEnabled) }
     var personalBreakNote by remember(currentConfig) { mutableStateOf(currentConfig.personalBreakNote) }
     var rotatingPrompts by remember(currentConfig) { mutableStateOf(currentConfig.rotatingPrompts) }
     var startOnBoot by remember(currentConfig) { mutableStateOf(currentConfig.startOnBoot) }
     var savedBanner by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    val soundController = remember(context) {
+        AndroidBreakSoundController(context, Handler(Looper.getMainLooper()))
+    }
+    DisposableEffect(soundController) {
+        onDispose { soundController.stop() }
+    }
+    val ringtonePickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val pickedUri = result.data?.let {
+                IntentCompat.getParcelableExtra(
+                    it,
+                    RingtoneManager.EXTRA_RINGTONE_PICKED_URI,
+                    Uri::class.java,
+                )
+            }
+            soundUri = pickedUri?.toString().orEmpty()
+        }
+    }
 
     LaunchedEffect(savedBanner) {
         if (savedBanner) {
@@ -893,7 +923,88 @@ private fun SettingsScreen(
         BlinkCard {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.behavior), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = BlinkTextSubtle, letterSpacing = 0.8.sp)
-                SwitchRow(stringResource(R.string.break_chime_sound), soundEnabled) { soundEnabled = it }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(stringResource(R.string.break_chime_sound), fontSize = 14.sp, color = BlinkText, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { soundController.play(soundUri) },
+                            shape = RoundedCornerShape(999.dp),
+                            border = BorderStroke(1.dp, BlinkBorderStrong),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            modifier = Modifier.height(32.dp),
+                        ) {
+                            Text(stringResource(R.string.test_sound), color = BlinkTextMuted, fontSize = 12.sp)
+                        }
+                        Switch(
+                            checked = soundEnabled,
+                            onCheckedChange = { soundEnabled = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = BlinkText,
+                                checkedTrackColor = BlinkAccent,
+                                uncheckedThumbColor = BlinkText,
+                                uncheckedTrackColor = BlinkBorder,
+                                uncheckedBorderColor = BlinkBorderStrong,
+                            ),
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(stringResource(R.string.custom_break_chime), fontSize = 14.sp, color = BlinkText)
+                        Text(
+                            text = AndroidBreakSoundController.resolveToneTitle(context, soundUri),
+                            fontSize = 12.sp,
+                            color = BlinkTextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (soundUri.isNotBlank()) {
+                            TextButton(
+                                onClick = { soundUri = "" },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.height(32.dp),
+                            ) {
+                                Text(stringResource(R.string.reset), color = BlinkTextMuted, fontSize = 12.sp)
+                            }
+                        }
+                        val pickerTitle = stringResource(R.string.choose_break_chime)
+                        OutlinedButton(
+                            onClick = {
+                                val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, pickerTitle)
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                                    val existing = soundUri.takeIf { it.isNotBlank() }?.let { runCatching { Uri.parse(it) }.getOrNull() }
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existing)
+                                }
+                                ringtonePickerLauncher.launch(intent)
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            border = BorderStroke(1.dp, BlinkBorderStrong),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            modifier = Modifier.height(32.dp),
+                        ) {
+                            Text(stringResource(R.string.choose), color = BlinkAccent, fontSize = 12.sp)
+                        }
+                    }
+                }
                 HorizontalDivider(color = BlinkBorder)
                 SwitchRow(stringResource(R.string.strict_mode), strictMode) { strictMode = it }
                 HorizontalDivider(color = BlinkBorder)
@@ -927,6 +1038,7 @@ private fun SettingsScreen(
                         awayResetSeconds = awayResetSeconds,
                         breakMode = breakMode,
                         soundEnabled = soundEnabled,
+                        soundUri = soundUri,
                         strictMode = strictMode,
                         stretchReminderEnabled = stretchEnabled,
                         personalBreakNote = personalBreakNote,
