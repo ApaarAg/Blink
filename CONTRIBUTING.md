@@ -14,7 +14,8 @@ Blink started as a 20-20-20 eye break reminder, and our goal is to grow it into 
    - `linux` — C11, GTK3, GLib, Cairo, Meson
    - `android` — Kotlin, Jetpack Compose, Gradle
    - `documentation` / `testing` — docs, device testing, screenshots
-3. **Comment on the issue** saying you'd like to work on it, and wait for it to be assigned before opening a PR (so two people don't duplicate work).
+3. **Claim the issue** by commenting `/assign` (or leave a short plan if you want feedback first). Our workflow automatically assigns **1 active issue per contributor at a time** — once your PR is merged, you can claim another!
+4. Please mention whether you're participating through **WOCS** or **SWoC** so we apply the right labels and merge timing.
 
 ---
 
