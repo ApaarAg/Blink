@@ -72,6 +72,8 @@ void blink_config_set_defaults(BlinkConfig *cfg) {
     cfg->stretch_reminder_enabled = false;
     cfg->rotating_prompts = true;
     cfg->start_on_login = false;
+    cfg->reduced_motion = false;
+    cfg->high_contrast = false;
 }
 
 void blink_config_sanitize(BlinkConfig *cfg) {
@@ -157,6 +159,8 @@ bool blink_config_load(BlinkConfig *cfg, const char *path) {
         read_bool_safe(kf, "stretch_reminder_enabled", false);
     cfg->rotating_prompts = read_bool_safe(kf, "rotating_prompts", true);
     cfg->start_on_login = read_bool_safe(kf, "start_on_login", false);
+    cfg->reduced_motion = read_bool_safe(kf, "reduced_motion", false);
+    cfg->high_contrast = read_bool_safe(kf, "high_contrast", false);
 
     blink_config_sanitize(cfg);
 
@@ -210,6 +214,10 @@ bool blink_config_save(const BlinkConfig *cfg, const char *path) {
                            clean.rotating_prompts);
     g_key_file_set_boolean(kf, BLINK_CONFIG_GROUP, "start_on_login",
                            clean.start_on_login);
+    g_key_file_set_boolean(kf, BLINK_CONFIG_GROUP, "reduced_motion",
+                           clean.reduced_motion);
+    g_key_file_set_boolean(kf, BLINK_CONFIG_GROUP, "high_contrast",
+                           clean.high_contrast);
 
     gsize length = 0;
     GError *error = NULL;

@@ -369,6 +369,8 @@ static void on_settings_save(const BlinkConfig *config, void *user_data) {
                                 app->config.break_seconds);
     blink_overlay_set_snooze_seconds(app->overlay, app->config.snooze_seconds);
     blink_overlay_set_strict_mode(app->overlay, app->config.strict_mode);
+    blink_overlay_set_reduced_motion(app->overlay, app->config.reduced_motion);
+    blink_overlay_set_high_contrast(app->overlay, app->config.high_contrast);
     blink_timer_set_stretch_enabled(&app->timer,
                                     app->config.stretch_reminder_enabled);
     (void)blink_autostart_set_enabled(app->config.start_on_login, NULL, NULL);
@@ -758,6 +760,8 @@ static void on_activate(GApplication *gapp, gpointer user_data) {
     }
     blink_overlay_set_durations(app->overlay, work_s, break_s);
     blink_overlay_set_strict_mode(app->overlay, app->config.strict_mode);
+    blink_overlay_set_reduced_motion(app->overlay, app->config.reduced_motion);
+    blink_overlay_set_high_contrast(app->overlay, app->config.high_contrast);
 
     const BlinkSettingsCallbacks settings_cbs = {
         .on_save = on_settings_save,

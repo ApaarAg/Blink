@@ -323,3 +323,47 @@ window.blink-warning {
   font-size: 12px;
   color: @blink_text_muted;
 }
+
+/* Accessibility: reduced motion */
+window.blink-reduced-motion .blink-action {
+  transition: none;
+}
+
+/* Accessibility: high contrast break overlay & warning toast */
+window.blink-high-contrast .blink-rule,
+window.blink-high-contrast .blink-countdown,
+window.blink-high-contrast .blink-warning-title {
+  color: #ffffff;
+}
+
+window.blink-high-contrast .blink-cue,
+window.blink-high-contrast .blink-hint,
+window.blink-high-contrast .blink-warning-subtitle {
+  color: #dfe6ee;
+}
+
+window.blink-high-contrast .blink-countdown {
+  font-weight: 500;
+}
+
+window.blink-high-contrast .blink-action {
+  border: 2px solid #dfe6ee;
+  background-color: @blink_surface;
+  color: #ffffff;
+}
+
+window.blink-high-contrast .blink-action:hover,
+window.blink-high-contrast .blink-action:focus,
+window.blink-high-contrast .blink-action:active {
+  border-color: #80e8dc;
+  background-color: @blink_surface_active;
+}
+
+window.blink-high-contrast .blink-warning-card {
+  background-color: @blink_surface;
+  border: 2px solid #80e8dc;
+}
+
+window.blink-high-contrast .blink-warning-dot {
+  background-color: #80e8dc;
+}

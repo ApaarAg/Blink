@@ -20,6 +20,12 @@ void blink_overlay_set_durations(BlinkOverlay *overlay,
                                  int64_t work_seconds,
                                  int64_t break_seconds);
 void blink_overlay_set_strict_mode(BlinkOverlay *overlay, bool strict_mode);
+/* Turns off fades and per-frame ring updates. Also applies on its own while
+ * the desktop's gtk-enable-animations setting is off. */
+void blink_overlay_set_reduced_motion(BlinkOverlay *overlay,
+                                      bool reduced_motion);
+void blink_overlay_set_high_contrast(BlinkOverlay *overlay,
+                                     bool high_contrast);
 void blink_overlay_set_cue_text(BlinkOverlay *overlay, const char *cue_text);
 void blink_overlay_set_cycle_timing(BlinkOverlay *overlay,
                                     int64_t deadline_ms,

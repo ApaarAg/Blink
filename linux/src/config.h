@@ -25,6 +25,8 @@ typedef struct {
     bool stretch_reminder_enabled;
     bool rotating_prompts;
     bool start_on_login;
+    bool reduced_motion;
+    bool high_contrast;
 } BlinkConfig;
 
 void blink_config_set_defaults(BlinkConfig *cfg);

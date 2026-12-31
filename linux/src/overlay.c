@@ -10,6 +10,8 @@
 #include <stdlib.h>
 
 #define BLINK_STYLE_RESOURCE "/io/github/francescaclementine/blink/style.css"
+#define BLINK_HIGH_CONTRAST_CLASS "blink-high-contrast"
+#define BLINK_REDUCED_MOTION_CLASS "blink-reduced-motion"
 #define BLINK_FADE_IN_MS 220
 #define BLINK_FADE_OUT_MS 180
 #define BLINK_FADE_FRAME_MS 16
@@ -59,12 +61,35 @@ struct BlinkOverlay {
     guint fade_source_id;
     bool fading_out;
     bool strict_mode;
+    bool reduced_motion;
+    bool high_contrast;
     bool visible;
     char cue_text[128];
     GtkWidget *warning_window;
     GtkWidget *warning_label;
     bool warning_layer_shell;
 };
+
+static bool motion_allowed(const BlinkOverlay *overlay) {
+    if (overlay->reduced_motion) {
+        return false;
+    }
+    gboolean animations = TRUE;
+    GtkSettings *settings = gtk_settings_get_default();
+    if (settings != NULL) {
+        g_object_get(settings, "gtk-enable-animations", &animations, NULL);
+    }
+    return animations != FALSE;
+}
+
+static void set_css_class(GtkWidget *widget, const char *name, bool enabled) {
+    GtkStyleContext *context = gtk_widget_get_style_context(widget);
+    if (enabled) {
+        gtk_style_context_add_class(context, name);
+    } else {
+        gtk_style_context_remove_class(context, name);
+    }
+}
 
 static double clamp_progress(double progress) {
     if (progress < 0.0) {
@@ -220,6 +245,7 @@ static gboolean on_ring_draw(GtkWidget *widget, cairo_t *cr, gpointer user_data)
     }
 
     double progress = clamp_progress(ow->ring_progress);
+    bool high_contrast = ow->overlay != NULL && ow->overlay->high_contrast;
 
     cairo_set_antialias(cr, CAIRO_ANTIALIAS_BEST);
 
@@ -238,7 +264,8 @@ static gboolean on_ring_draw(GtkWidget *widget, cairo_t *cr, gpointer user_data)
     cairo_set_line_width(cr, stroke);
     cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
     cairo_arc(cr, cx, cy, radius, 0.0, 2.0 * G_PI);
-    cairo_set_source_rgba(cr, 154.0 / 255.0, 165.0 / 255.0, 180.0 / 255.0, 0.16);
+    cairo_set_source_rgba(cr, 154.0 / 255.0, 165.0 / 255.0, 180.0 / 255.0,
+                          high_contrast ? 0.45 : 0.16);
     cairo_stroke(cr);
 
     /* Calm teal remaining-time arc sweeping from 12 o'clock */
@@ -248,8 +275,13 @@ static gboolean on_ring_draw(GtkWidget *widget, cairo_t *cr, gpointer user_data)
         cairo_set_line_width(cr, stroke);
         cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
         cairo_arc(cr, cx, cy, radius, start_angle, end_angle);
-        cairo_set_source_rgba(cr, 77.0 / 255.0, 182.0 / 255.0, 172.0 / 255.0,
-                              0.96);
+        if (high_contrast) {
+            cairo_set_source_rgb(cr, 128.0 / 255.0, 232.0 / 255.0,
+                                 220.0 / 255.0);
+        } else {
+            cairo_set_source_rgba(cr, 77.0 / 255.0, 182.0 / 255.0,
+                                  172.0 / 255.0, 0.96);
+        }
         cairo_stroke(cr);
     }
 
@@ -419,6 +451,8 @@ static OverlayWindow *create_overlay_window(BlinkOverlay *overlay,
 
     gtk_style_context_add_class(gtk_widget_get_style_context(win),
                                 "blink-overlay");
+    set_css_class(win, BLINK_HIGH_CONTRAST_CLASS, overlay->high_contrast);
+    set_css_class(win, BLINK_REDUCED_MOTION_CLASS, overlay->reduced_motion);
 
     int ref_w = (geom != NULL && geom->width > 0) ? geom->width : 1920;
     int ref_h = (geom != NULL && geom->height > 0) ? geom->height : 1080;
@@ -538,7 +572,8 @@ static OverlayWindow *create_overlay_window(BlinkOverlay *overlay,
     gtk_widget_set_opacity(win, overlay->opacity);
     apply_state_to_window(ow, overlay->last_remaining_seconds,
                           overlay->last_progress);
-    if (overlay->deadline_ms > 0 && overlay->total_ms > 0) {
+    if (overlay->deadline_ms > 0 && overlay->total_ms > 0 &&
+        motion_allowed(overlay)) {
         ow->tick_cb_id = gtk_widget_add_tick_callback(ring_area, on_ring_tick,
                                                       ow, NULL);
     }
@@ -862,6 +897,57 @@ void blink_overlay_set_strict_mode(BlinkOverlay *overlay, bool strict_mode) {
     }
 }
 
+void blink_overlay_set_reduced_motion(BlinkOverlay *overlay,
+                                      bool reduced_motion) {
+    if (overlay == NULL) {
+        return;
+    }
+
+    overlay->reduced_motion = reduced_motion;
+    if (overlay->windows == NULL) {
+        return;
+    }
+
+    for (guint i = 0; i < overlay->windows->len; i++) {
+        OverlayWindow *ow = g_ptr_array_index(overlay->windows, i);
+        if (ow != NULL && ow->window != NULL) {
+            set_css_class(ow->window, BLINK_REDUCED_MOTION_CLASS,
+                          reduced_motion);
+        }
+    }
+    if (reduced_motion && overlay->visible) {
+        /* Settings changed mid-break: settle now. Ring motion resumes with the
+         * next break if the option is turned off again. */
+        stop_ring_ticks(overlay);
+        cancel_fade(overlay);
+        apply_opacity(overlay, 1.0);
+    }
+}
+
+void blink_overlay_set_high_contrast(BlinkOverlay *overlay,
+                                     bool high_contrast) {
+    if (overlay == NULL) {
+        return;
+    }
+
+    overlay->high_contrast = high_contrast;
+    if (overlay->warning_window != NULL) {
+        set_css_class(overlay->warning_window, BLINK_HIGH_CONTRAST_CLASS,
+                      high_contrast);
+    }
+    if (overlay->windows == NULL) {
+        return;
+    }
+
+    for (guint i = 0; i < overlay->windows->len; i++) {
+        OverlayWindow *ow = g_ptr_array_index(overlay->windows, i);
+        if (ow != NULL && ow->window != NULL) {
+            set_css_class(ow->window, BLINK_HIGH_CONTRAST_CLASS, high_contrast);
+            gtk_widget_queue_draw(ow->window);
+        }
+    }
+}
+
 void blink_overlay_set_cue_text(BlinkOverlay *overlay, const char *cue_text) {
     if (overlay == NULL) {
         return;
@@ -910,7 +996,8 @@ void blink_overlay_show(BlinkOverlay *overlay,
     }
 
     GdkScreen *screen = gdk_screen_get_default();
-    bool composited = (screen != NULL && gdk_screen_is_composited(screen));
+    bool fade = screen != NULL && gdk_screen_is_composited(screen) &&
+                motion_allowed(overlay);
 
     overlay->visible = true;
     overlay->fading_out = false;
@@ -920,7 +1007,8 @@ void blink_overlay_show(BlinkOverlay *overlay,
     if (overlay->windows != NULL && overlay->windows->len > 0) {
         /* Re-entering mid fade-out: reuse windows and restart ring ticks. */
         blink_overlay_update(overlay, remaining_seconds, progress);
-        if (overlay->deadline_ms > 0 && overlay->total_ms > 0) {
+        if (overlay->deadline_ms > 0 && overlay->total_ms > 0 &&
+            motion_allowed(overlay)) {
             for (guint i = 0; i < overlay->windows->len; i++) {
                 OverlayWindow *ow = g_ptr_array_index(overlay->windows, i);
                 if (ow != NULL && ow->ring_area != NULL &&
@@ -931,11 +1019,11 @@ void blink_overlay_show(BlinkOverlay *overlay,
             }
         }
     } else {
-        overlay->opacity = composited ? 0.0 : 1.0;
+        overlay->opacity = fade ? 0.0 : 1.0;
         build_windows(overlay);
     }
 
-    if (composited) {
+    if (fade) {
         start_fade(overlay, 1.0, BLINK_FADE_IN_MS, false);
     } else {
         apply_opacity(overlay, 1.0);
@@ -977,8 +1065,9 @@ void blink_overlay_hide(BlinkOverlay *overlay) {
     stop_ring_ticks(overlay);
 
     GdkScreen *screen = gdk_screen_get_default();
-    bool composited = (screen != NULL && gdk_screen_is_composited(screen));
-    if (composited && overlay->windows != NULL && overlay->windows->len > 0) {
+    bool fade = screen != NULL && gdk_screen_is_composited(screen) &&
+                motion_allowed(overlay);
+    if (fade && overlay->windows != NULL && overlay->windows->len > 0) {
         start_fade(overlay, 0.0, BLINK_FADE_OUT_MS, true);
     } else {
         cancel_fade(overlay);
@@ -1088,6 +1177,7 @@ void blink_overlay_show_warning(BlinkOverlay *overlay,
     gtk_widget_set_app_paintable(win, TRUE);
     gtk_style_context_add_class(gtk_widget_get_style_context(win),
                                 "blink-warning");
+    set_css_class(win, BLINK_HIGH_CONTRAST_CLASS, overlay->high_contrast);
 
     if (screen != NULL && gdk_screen_is_composited(screen)) {
         GdkVisual *visual = gdk_screen_get_rgba_visual(screen);

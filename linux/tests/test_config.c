@@ -35,6 +35,8 @@ static void assert_defaults(const BlinkConfig *cfg) {
     CHECK(!cfg->stretch_reminder_enabled);
     CHECK(cfg->rotating_prompts);
     CHECK(!cfg->start_on_login);
+    CHECK(!cfg->reduced_motion);
+    CHECK(!cfg->high_contrast);
 }
 
 static void test_defaults_and_null_guards(void) {
@@ -67,6 +69,8 @@ static void test_save_and_load_roundtrip(const char *tmp_dir) {
         .stretch_reminder_enabled = true,
         .rotating_prompts = false,
         .start_on_login = true,
+        .reduced_motion = true,
+        .high_contrast = true,
     };
 
     CHECK(blink_config_save(&saved, path));
@@ -83,6 +87,8 @@ static void test_save_and_load_roundtrip(const char *tmp_dir) {
     CHECK(loaded.stretch_reminder_enabled);
     CHECK(!loaded.rotating_prompts);
     CHECK(loaded.start_on_login);
+    CHECK(loaded.reduced_motion);
+    CHECK(loaded.high_contrast);
 
     /* Save sanitizes out-of-range values before writing. */
     BlinkConfig bad = {
@@ -154,6 +160,8 @@ static void test_missing_and_broken_configs(const char *tmp_dir) {
                               "idle_reset_seconds=120\n"
                               "sound_enabled=maybe\n"
                               "rotating_prompts=notabool\n"
+                              "reduced_motion=notabool\n"
+                              "high_contrast=\n"
                               "strict_mode=true\n";
     CHECK(g_file_set_contents(partial, partial_ini, -1, NULL));
     CHECK(blink_config_load(&cfg, partial));
@@ -166,6 +174,8 @@ static void test_missing_and_broken_configs(const char *tmp_dir) {
     CHECK(cfg.rotating_prompts);
     CHECK(cfg.strict_mode);
     CHECK(!cfg.start_on_login);
+    CHECK(!cfg.reduced_motion);
+    CHECK(!cfg.high_contrast);
     g_unlink(partial);
     g_free(partial);
 

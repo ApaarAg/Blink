@@ -14,6 +14,8 @@ struct BlinkSettings {
     GtkWidget *stretch_switch;
     GtkWidget *rotating_prompts_switch;
     GtkWidget *autostart_switch;
+    GtkWidget *reduced_motion_switch;
+    GtkWidget *high_contrast_switch;
     BlinkConfig draft;
     BlinkSettingsCallbacks callbacks;
 };
@@ -84,6 +86,8 @@ static void on_window_destroy(GtkWidget *widget, gpointer user_data) {
     settings->stretch_switch = NULL;
     settings->rotating_prompts_switch = NULL;
     settings->autostart_switch = NULL;
+    settings->reduced_motion_switch = NULL;
+    settings->high_contrast_switch = NULL;
 }
 
 static gboolean on_key_press(GtkWidget *widget,
@@ -137,6 +141,12 @@ static void on_save_clicked(GtkButton *button, gpointer user_data) {
         FALSE;
     saved.start_on_login =
         gtk_switch_get_active(GTK_SWITCH(settings->autostart_switch)) != FALSE;
+    saved.reduced_motion =
+        gtk_switch_get_active(GTK_SWITCH(settings->reduced_motion_switch)) !=
+        FALSE;
+    saved.high_contrast =
+        gtk_switch_get_active(GTK_SWITCH(settings->high_contrast_switch)) !=
+        FALSE;
     blink_config_sanitize(&saved);
 
     if (settings->callbacks.on_save != NULL) {
@@ -263,6 +273,12 @@ void blink_settings_show(BlinkSettings *settings, const BlinkConfig *current) {
     settings->autostart_switch =
         add_switch_row(GTK_GRID(prefs_grid), 4, "Start on login",
                        settings->draft.start_on_login);
+    settings->reduced_motion_switch =
+        add_switch_row(GTK_GRID(prefs_grid), 5, "Reduced motion",
+                       settings->draft.reduced_motion);
+    settings->high_contrast_switch =
+        add_switch_row(GTK_GRID(prefs_grid), 6, "High contrast",
+                       settings->draft.high_contrast);
 
     gtk_box_pack_start(GTK_BOX(root), prefs_card, FALSE, FALSE, 0);
 
