@@ -141,6 +141,17 @@ Launch **Blink** from your application menu or run `blink` (single-instance). En
 | `--idle-pause-seconds=SEC` | `120` | Idle time to auto-pause |
 | `--idle-reset-seconds=SEC` | `300` | Idle time to reset cycle |
 
+**Control a running Blink from a terminal, script, or keyboard shortcut**
+
+| Command | Effect |
+| :--- | :--- |
+| `blink --status` | Print the state and remaining time, e.g. `work 14:32`, `break 00:12` or `paused` |
+| `blink --pause [MINUTES]` | Pause until resumed, or for 1 to 1440 `MINUTES` |
+| `blink --resume` | Resume the timer |
+| `blink --break-now` | Start a break immediately |
+
+Each command prints the resulting status and exits with `0`. If Blink is not running, it prints a message and exits with `1` without starting Blink. `--status` can print `work`, `snoozed`, `break` or `paused` with a time, or `paused`, `idle`, `locked` or `delayed` (waiting for a fullscreen app) on its own.
+
 Local files: `~/.config/blink/config.ini` (`GKeyFile`) and `~/.local/share/blink/stats.csv`.
 
 ### Android

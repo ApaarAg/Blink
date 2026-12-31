@@ -2,6 +2,7 @@
 #include "config.h"
 #include "display_backend.h"
 #include "overlay.h"
+#include "remote.h"
 #include "settings.h"
 #include "stats.h"
 #include "stats_window.h"
@@ -16,6 +17,10 @@
 #include <stdint.h>
 
 #define BLINK_APP_ID "io.github.francescaclementine.blink"
+
+/* Keys added to the options dictionary sent to the running instance. */
+#define BLINK_REMOTE_ACTION_KEY "remote-action"
+#define BLINK_REMOTE_PAUSE_KEY "remote-pause-seconds"
 
 typedef struct {
     GtkApplication *gtk_app;
@@ -49,6 +54,9 @@ typedef struct {
     gint cli_snooze_seconds;
     gint cli_idle_pause_seconds;
     gint cli_idle_reset_seconds;
+    gboolean cli_status;
+    gboolean cli_resume;
+    gboolean cli_break_now;
     guint timer_source_id;
     guint sigint_id;
     guint sigterm_id;
@@ -658,12 +666,76 @@ static gboolean on_sigterm(gpointer user_data) {
     return G_SOURCE_REMOVE;
 }
 
+/* GOption only supports optional values (--pause [MINUTES]) through a callback,
+ * and GApplication gives that callback no user data. */
+static bool cli_pause;
+static char *cli_pause_minutes;
+
+static gboolean on_pause_option(const gchar *option_name,
+                                const gchar *value,
+                                gpointer data,
+                                GError **error) {
+    (void)option_name;
+    (void)data;
+    (void)error;
+    cli_pause = true;
+    g_free(cli_pause_minutes);
+    cli_pause_minutes = g_strdup(value);
+    return TRUE;
+}
+
+/* Makes sure an instance is running to receive the command. Returns -1 to
+ * continue, or an exit status. */
+static gint prepare_remote_command(GApplication *gapp,
+                                   GVariantDict *options,
+                                   const BlinkRemoteCommand *command) {
+    /* Without a session bus GApplication would start a second, private Blink. */
+    GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
+    if (bus == NULL) {
+        g_printerr("blink: cannot reach the session bus to find Blink\n");
+        return 1;
+    }
+    g_object_unref(bus);
+
+    /* A launcher never becomes the primary instance, so asking for the status
+     * cannot start Blink by accident. */
+    g_application_set_flags(gapp, g_application_get_flags(gapp) |
+                                      G_APPLICATION_IS_LAUNCHER);
+    if (!g_application_register(gapp, NULL, NULL) ||
+        !g_application_get_is_remote(gapp)) {
+        g_printerr("blink: Blink is not running; start it first with "
+                   "'blink'\n");
+        return 1;
+    }
+
+    g_variant_dict_insert(options, BLINK_REMOTE_ACTION_KEY, "i",
+                          (gint32)command->action);
+    g_variant_dict_insert(options, BLINK_REMOTE_PAUSE_KEY, "x",
+                          (gint64)command->pause_seconds);
+    return -1;
+}
+
 static gint on_handle_local_options(GApplication *gapp,
                                     GVariantDict *options,
                                     gpointer user_data) {
-    (void)gapp;
-    (void)options;
     BlinkApp *app = user_data;
+
+    BlinkRemoteFlags flags = {
+        .status = app->cli_status != FALSE,
+        .pause = cli_pause,
+        .pause_minutes = cli_pause_minutes,
+        .resume = app->cli_resume != FALSE,
+        .break_now = app->cli_break_now != FALSE,
+    };
+    BlinkRemoteCommand command;
+    const char *flag_error = NULL;
+    if (!blink_remote_command_from_flags(&flags, &command, &flag_error)) {
+        g_printerr("blink: %s\n", flag_error);
+        return 1;
+    }
+    if (command.action != BLINK_REMOTE_NONE) {
+        return prepare_remote_command(gapp, options, &command);
+    }
 
     if ((app->cli_work_seconds != -1 && app->cli_work_seconds < 1) ||
         (app->cli_break_seconds != -1 && app->cli_break_seconds < 1) ||
@@ -835,6 +907,55 @@ static void on_activate(GApplication *gapp, gpointer user_data) {
     schedule_timer(app);
 }
 
+static int on_command_line(GApplication *gapp,
+                           GApplicationCommandLine *cmdline,
+                           gpointer user_data) {
+    BlinkApp *app = user_data;
+    GVariantDict *options = g_application_command_line_get_options_dict(cmdline);
+
+    gint32 action = BLINK_REMOTE_NONE;
+    gint64 pause_seconds = 0;
+    (void)g_variant_dict_lookup(options, BLINK_REMOTE_ACTION_KEY, "i", &action);
+    (void)g_variant_dict_lookup(options, BLINK_REMOTE_PAUSE_KEY, "x",
+                                &pause_seconds);
+    if (action == BLINK_REMOTE_NONE) {
+        int argc = 0;
+        char **argv = g_application_command_line_get_arguments(cmdline, &argc);
+        if (argc > 1) {
+            g_application_command_line_printerr(
+                cmdline, "blink: unexpected argument '%s'\n", argv[1]);
+        }
+        g_strfreev(argv);
+        if (argc > 1) {
+            return 1;
+        }
+        g_application_activate(gapp);
+        return 0;
+    }
+    if (!app->initialized) {
+        g_application_command_line_printerr(cmdline,
+                                            "blink: Blink is not ready yet\n");
+        return 1;
+    }
+
+    BlinkRemoteCommand command = {
+        .action = (BlinkRemoteAction)action,
+        .pause_seconds = pause_seconds,
+    };
+    int64_t now_ms = blink_timer_monotonic_ms();
+    if (command.action != BLINK_REMOTE_STATUS) {
+        BlinkTimerEvent event =
+            blink_remote_apply(&command, &app->timer, now_ms);
+        handle_timer_event(app, event, now_ms);
+        schedule_timer(app);
+    }
+
+    char status[64];
+    blink_remote_format_status(&app->timer, now_ms, status, sizeof(status));
+    g_application_command_line_print(cmdline, "%s\n", status);
+    return 0;
+}
+
 static void on_shutdown(GApplication *gapp, gpointer user_data) {
     BlinkApp *app = user_data;
 
@@ -921,22 +1042,31 @@ int main(int argc, char **argv) {
          &app.cli_idle_reset_seconds,
          "Idle time before resetting work cycle in seconds (default: 300)",
          "SEC"},
+        {"status", 0, 0, G_OPTION_ARG_NONE, &app.cli_status,
+         "Print the state and remaining time of the running Blink", NULL},
+        {"pause", 0, G_OPTION_FLAG_OPTIONAL_ARG, G_OPTION_ARG_CALLBACK,
+         (gpointer)on_pause_option,
+         "Pause the running Blink, until resumed or for MINUTES", "[MINUTES]"},
+        {"resume", 0, 0, G_OPTION_ARG_NONE, &app.cli_resume,
+         "Resume the running Blink", NULL},
+        {"break-now", 0, 0, G_OPTION_ARG_NONE, &app.cli_break_now,
+         "Start a break now in the running Blink", NULL},
         {NULL},
     };
 
-#if GLIB_CHECK_VERSION(2, 74, 0)
-    app.gtk_app = gtk_application_new(BLINK_APP_ID, G_APPLICATION_DEFAULT_FLAGS);
-#else
-    app.gtk_app = gtk_application_new(BLINK_APP_ID, G_APPLICATION_FLAGS_NONE);
-#endif
+    app.gtk_app =
+        gtk_application_new(BLINK_APP_ID, G_APPLICATION_HANDLES_COMMAND_LINE);
     g_application_add_main_option_entries(G_APPLICATION(app.gtk_app), entries);
 
     g_signal_connect(app.gtk_app, "handle-local-options",
                      G_CALLBACK(on_handle_local_options), &app);
+    g_signal_connect(app.gtk_app, "command-line", G_CALLBACK(on_command_line),
+                     &app);
     g_signal_connect(app.gtk_app, "activate", G_CALLBACK(on_activate), &app);
     g_signal_connect(app.gtk_app, "shutdown", G_CALLBACK(on_shutdown), &app);
 
     int status = g_application_run(G_APPLICATION(app.gtk_app), argc, argv);
     g_object_unref(app.gtk_app);
+    g_free(cli_pause_minutes);
     return status;
 }
