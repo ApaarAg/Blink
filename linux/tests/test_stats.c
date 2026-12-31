@@ -204,12 +204,53 @@ static void test_csv_roundtrip_and_broken_files(const char *tmp_dir) {
     blink_stats_clear(&stats);
 }
 
+static void test_month_summary(void) {
+    BlinkStats stats;
+    BlinkDailyStats days[30];
+    const BlinkDate today = {2028, 3, 10};
+
+    /* Empty history. */
+    blink_stats_init(&stats, today);
+    blink_stats_get_last_n_days(&stats, today, 30, days);
+    BlinkStatsSummary summary = blink_stats_summarize(days, 30);
+    CHECK(summary.completed_breaks == 0);
+    CHECK(summary.average_active_seconds == 0);
+    CHECK(summary.days_with_break == 0);
+
+    /* 30 days back from 10 March 2028 crosses the leap day into 10 February. */
+    CHECK(blink_date_compare(days[0].date, (BlinkDate){2028, 2, 10}) == 0);
+    CHECK(blink_date_compare(days[19].date, (BlinkDate){2028, 2, 29}) == 0);
+    CHECK(blink_date_compare(days[29].date, today) == 0);
+
+    const BlinkDailyStats history[] = {
+        {{2028, 2, 9}, 50, 0, 0, 90000},  /* One day too old. */
+        {{2028, 2, 10}, 4, 0, 0, 3600},   /* First day of the window. */
+        {{2028, 2, 29}, 0, 3, 1, 1800},   /* Screen time, no breaks. */
+        {{2028, 3, 5}, 2, 0, 0, 0},       /* Breaks, no screen time. */
+        {{2028, 3, 10}, 6, 1, 0, 7200},   /* Today. */
+        {{2028, 3, 11}, 70, 0, 0, 90000}, /* Clock moved back: future day. */
+    };
+    for (size_t i = 0; i < sizeof(history) / sizeof(history[0]); i++) {
+        g_array_append_val(stats.days, history[i]);
+    }
+    blink_stats_get_last_n_days(&stats, today, 30, days);
+    summary = blink_stats_summarize(days, 30);
+    CHECK(summary.completed_breaks == 12);
+    CHECK(summary.average_active_seconds == 4200); /* Over three days. */
+    CHECK(summary.days_with_break == 3);
+
+    CHECK(blink_stats_summarize(days, 0).completed_breaks == 0);
+    CHECK(blink_stats_summarize(NULL, 30).completed_breaks == 0);
+    blink_stats_clear(&stats);
+}
+
 int main(void) {
     char *tmp_dir = g_dir_make_tmp("blink-stats-test-XXXXXX", NULL);
     CHECK(tmp_dir != NULL);
 
     test_date_helpers();
     test_recording_and_rollover();
+    test_month_summary();
     test_csv_roundtrip_and_broken_files(tmp_dir);
 
     g_rmdir(tmp_dir);

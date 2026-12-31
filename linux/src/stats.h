@@ -21,6 +21,12 @@ typedef struct {
 } BlinkDailyStats;
 
 typedef struct {
+    int64_t completed_breaks;
+    int64_t average_active_seconds; /* Mean over days with screen time. */
+    int days_with_break;
+} BlinkStatsSummary;
+
+typedef struct {
     GArray *days;
     BlinkDate today;
     int64_t active_ms_remainder;
@@ -52,5 +58,6 @@ void blink_stats_get_last_n_days(const BlinkStats *stats,
                                  BlinkDate end_date,
                                  size_t n,
                                  BlinkDailyStats *out_days);
+BlinkStatsSummary blink_stats_summarize(const BlinkDailyStats *days, size_t n);
 
 #endif /* BLINK_STATS_H */
