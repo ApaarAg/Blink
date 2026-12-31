@@ -772,6 +772,8 @@ private fun SettingsScreen(
     var personalBreakNote by remember(currentConfig) { mutableStateOf(currentConfig.personalBreakNote) }
     var rotatingPrompts by remember(currentConfig) { mutableStateOf(currentConfig.rotatingPrompts) }
     var startOnBoot by remember(currentConfig) { mutableStateOf(currentConfig.startOnBoot) }
+    var reducedMotion by remember(currentConfig) { mutableStateOf(currentConfig.reducedMotion) }
+    var highContrast by remember(currentConfig) { mutableStateOf(currentConfig.highContrast) }
     var savedBanner by remember { mutableStateOf(false) }
 
     LaunchedEffect(savedBanner) {
@@ -914,6 +916,20 @@ private fun SettingsScreen(
             }
         }
 
+        BlinkCard {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("ACCESSIBILITY", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = BlinkTextSubtle, letterSpacing = 0.8.sp)
+                SwitchRow("Reduced motion", reducedMotion) { reducedMotion = it }
+                Text(
+                    "Always on while Android's animations are turned off.",
+                    fontSize = 12.sp,
+                    color = BlinkTextMuted,
+                )
+                HorizontalDivider(color = BlinkBorder)
+                SwitchRow("High contrast break screen", highContrast) { highContrast = it }
+            }
+        }
+
         Button(
             onClick = {
                 onSave(
@@ -929,6 +945,8 @@ private fun SettingsScreen(
                         personalBreakNote = personalBreakNote,
                         rotatingPrompts = rotatingPrompts,
                         startOnBoot = startOnBoot,
+                        reducedMotion = reducedMotion,
+                        highContrast = highContrast,
                     ),
                 )
                 savedBanner = true

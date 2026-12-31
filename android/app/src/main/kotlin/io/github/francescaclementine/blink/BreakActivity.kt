@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -47,12 +47,9 @@ import io.github.francescaclementine.blink.core.BlinkPhase
 import io.github.francescaclementine.blink.core.BlinkRuntime
 import io.github.francescaclementine.blink.core.BlinkTimer
 import io.github.francescaclementine.blink.service.BlinkService
-import io.github.francescaclementine.blink.ui.theme.BlinkAccent
 import io.github.francescaclementine.blink.ui.theme.BlinkBg
-import io.github.francescaclementine.blink.ui.theme.BlinkText
-import io.github.francescaclementine.blink.ui.theme.BlinkTextMuted
-import io.github.francescaclementine.blink.ui.theme.BlinkTextSubtle
 import io.github.francescaclementine.blink.ui.theme.BlinkTheme
+import io.github.francescaclementine.blink.ui.theme.BreakPalette
 
 class BreakActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -113,6 +110,7 @@ class BreakActivity : ComponentActivity() {
                     progress = liveProgress,
                     snoozeSeconds = snapshot.config.snoozeSeconds,
                     strictMode = snapshot.config.strictMode,
+                    palette = BreakPalette.of(snapshot.config.highContrast),
                     onSkip = dismiss,
                     onSnooze = snooze,
                 )
@@ -129,6 +127,7 @@ private fun BreakFullScreenContent(
     progress: Float,
     snoozeSeconds: Int,
     strictMode: Boolean,
+    palette: BreakPalette,
     onSkip: () -> Unit,
     onSnooze: () -> Unit,
 ) {
@@ -142,7 +141,7 @@ private fun BreakFullScreenContent(
             onClick = onSkip,
             modifier = Modifier.align(Alignment.TopEnd),
         ) {
-            Text("×", fontSize = 26.sp, color = BlinkTextMuted)
+            Text("×", fontSize = 26.sp, color = palette.muted)
         }
 
         Column(
@@ -153,7 +152,7 @@ private fun BreakFullScreenContent(
         ) {
             Text(
                 text = ruleText,
-                color = BlinkText,
+                color = palette.text,
                 fontSize = 21.sp,
                 lineHeight = 29.sp,
                 fontWeight = FontWeight.Medium,
@@ -171,12 +170,12 @@ private fun BreakFullScreenContent(
                     val r = (size.minDimension - stroke * 2f) / 2f
                     val center = Offset(size.width / 2f, size.height / 2f)
                     drawCircle(
-                        color = BlinkAccent.copy(alpha = 0.08f),
+                        color = palette.accent.copy(alpha = 0.08f),
                         radius = r - stroke * 0.7f,
                         center = center,
                     )
                     drawArc(
-                        color = Color(0x24E8EDF2),
+                        color = palette.track,
                         startAngle = 0f,
                         sweepAngle = 360f,
                         useCenter = false,
@@ -186,7 +185,7 @@ private fun BreakFullScreenContent(
                     )
                     if (progress > 0.001f) {
                         drawArc(
-                            color = BlinkAccent,
+                            color = palette.accent,
                             startAngle = -90f,
                             sweepAngle = progress.coerceIn(0f, 1f) * 360f,
                             useCenter = false,
@@ -202,7 +201,7 @@ private fun BreakFullScreenContent(
                     } else {
                         BlinkTimer.formatRemaining(remainingSeconds)
                     },
-                    color = BlinkText,
+                    color = palette.text,
                     fontSize = 72.sp,
                     fontWeight = FontWeight.Light,
                 )
@@ -212,7 +211,7 @@ private fun BreakFullScreenContent(
 
             Text(
                 text = cueText,
-                color = BlinkTextMuted,
+                color = palette.muted,
                 fontSize = 17.sp,
                 textAlign = TextAlign.Center,
             )
@@ -231,15 +230,17 @@ private fun BreakFullScreenContent(
                 OutlinedButton(
                     onClick = onSnooze,
                     shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(palette.buttonBorderDp.dp, palette.buttonBorder),
                 ) {
-                    Text(snoozeLabel, color = BlinkTextMuted)
+                    Text(snoozeLabel, color = palette.muted)
                 }
                 if (!strictMode) {
                     OutlinedButton(
                         onClick = onSkip,
                         shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(palette.buttonBorderDp.dp, palette.buttonBorder),
                     ) {
-                        Text("Skip", color = BlinkTextMuted)
+                        Text("Skip", color = palette.muted)
                     }
                 }
             }
@@ -247,7 +248,7 @@ private fun BreakFullScreenContent(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = if (strictMode) "Strict mode · Tap × or Back to dismiss" else "Tap × or Back to dismiss",
-                color = BlinkTextSubtle,
+                color = palette.hint,
                 fontSize = 12.sp,
             )
         }

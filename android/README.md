@@ -7,6 +7,7 @@ Lightweight, offline 20-20-20 eye break reminder built with **Kotlin**, **Jetpac
 - **Both break modes** (switch in **Settings**):
   - **Notification** — high-priority break alert with full-screen intent, `Snooze`, and `Skip` actions.
   - **Full-screen overlay** (`SYSTEM_ALERT_WINDOW`) — true full-screen dark overlay with animated progress ring, `Look far away and blink.`, and dismiss button (`×` / Back always works, even in strict mode).
+- **Accessibility** — optional **Reduced motion** (no fade-in; the ring steps once per second) and **High contrast break screen** switches in Settings. Reduced motion also applies while Android's animations are turned off.
 - **Screen-off awareness** — pauses while the screen is off and resets the cycle after a configurable away threshold.
 - **Ongoing countdown notification** — shows remaining time with `Pause`, `Break now`, and `Stop` controls.
 - **Local config & stats** — durations, quick `Test 15s/5s` preset, break chime, strict mode, 60-min stretch reminder, start on boot, and Today / 7-day stats stored locally as `stats.csv`. Zero network access.

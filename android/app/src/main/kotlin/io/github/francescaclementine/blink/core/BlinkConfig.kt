@@ -19,6 +19,8 @@ data class BlinkConfig(
     val rotatingPrompts: Boolean = true,
     val startOnBoot: Boolean = false,
     val personalBreakNote: String = "",
+    val reducedMotion: Boolean = false,
+    val highContrast: Boolean = false,
 ) {
     fun breakCaption(prompt: String): String =
         if (personalBreakNote.isBlank()) prompt else "$personalBreakNote\n$prompt"
@@ -76,6 +78,8 @@ class BlinkConfigStore(context: Context) {
             rotatingPrompts = prefs.getBoolean(KEY_ROTATING_PROMPTS, true),
             startOnBoot = prefs.getBoolean(KEY_START_ON_BOOT, false),
             personalBreakNote = prefs.getString(KEY_PERSONAL_BREAK_NOTE, "").orEmpty(),
+            reducedMotion = prefs.getBoolean(KEY_REDUCED_MOTION, false),
+            highContrast = prefs.getBoolean(KEY_HIGH_CONTRAST, false),
         ).sanitized()
     }
 
@@ -93,6 +97,8 @@ class BlinkConfigStore(context: Context) {
             .putBoolean(KEY_ROTATING_PROMPTS, clean.rotatingPrompts)
             .putBoolean(KEY_START_ON_BOOT, clean.startOnBoot)
             .putString(KEY_PERSONAL_BREAK_NOTE, clean.personalBreakNote)
+            .putBoolean(KEY_REDUCED_MOTION, clean.reducedMotion)
+            .putBoolean(KEY_HIGH_CONTRAST, clean.highContrast)
             .apply()
         return clean
     }
@@ -110,5 +116,7 @@ class BlinkConfigStore(context: Context) {
         const val KEY_ROTATING_PROMPTS = "rotatingPrompts"
         const val KEY_PERSONAL_BREAK_NOTE = "personal_break_note"
         const val KEY_START_ON_BOOT = "start_on_boot"
+        const val KEY_REDUCED_MOTION = "reduced_motion"
+        const val KEY_HIGH_CONTRAST = "high_contrast"
     }
 }

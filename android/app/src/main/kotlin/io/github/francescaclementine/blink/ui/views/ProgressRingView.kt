@@ -34,6 +34,12 @@ class ProgressRingView(context: Context) : View(context) {
         color = 0x104DB6AC
     }
 
+    fun setColors(accent: Int, track: Int) {
+        progressPaint.color = accent
+        trackPaint.color = track
+        invalidate()
+    }
+
     var progress: Float = 1f
         set(value) {
             val clamped = value.coerceIn(0f, 1f)

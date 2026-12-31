@@ -1,5 +1,6 @@
 package io.github.francescaclementine.blink.service
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -16,8 +17,11 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.compose.ui.graphics.toArgb
 import io.github.francescaclementine.blink.core.BlinkConfig
 import io.github.francescaclementine.blink.core.BlinkTimer
+import io.github.francescaclementine.blink.core.BreakMotion
+import io.github.francescaclementine.blink.ui.theme.BreakPalette
 import io.github.francescaclementine.blink.ui.views.ProgressRingView
 import kotlin.math.ceil
 
@@ -37,6 +41,7 @@ class BlinkOverlayController(
     private var totalMs: Long = 20_000L
     private var startFrameNs: Long = 0L
     private var animating: Boolean = false
+    private var reducedMotion: Boolean = false
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
@@ -44,11 +49,17 @@ class BlinkOverlayController(
             if (startFrameNs == 0L) startFrameNs = frameTimeNanos
             val elapsedMs = (frameTimeNanos - startFrameNs) / 1_000_000L
             val remMs = (totalMs - elapsedMs).coerceAtLeast(0L)
-            ringView?.progress = if (totalMs > 0L) remMs.toFloat() / totalMs.toFloat() else 0f
+            val shownMs = if (reducedMotion) BreakMotion.steppedRemainingMs(remMs) else remMs
+            ringView?.progress = if (totalMs > 0L) shownMs.toFloat() / totalMs.toFloat() else 0f
             val secs = if (remMs <= 0L) 0L else ceil(remMs / 1000.0).toLong()
             countdownText?.text = if (secs < 60L) secs.toString() else BlinkTimer.formatRemaining(secs)
             if (remMs > 0L) {
-                Choreographer.getInstance().postFrameCallback(this)
+                if (reducedMotion) {
+                    Choreographer.getInstance()
+                        .postFrameCallbackDelayed(this, BreakMotion.delayToNextStepMs(remMs))
+                } else {
+                    Choreographer.getInstance().postFrameCallback(this)
+                }
             }
         }
     }
@@ -63,6 +74,9 @@ class BlinkOverlayController(
     ) {
         if (!Settings.canDrawOverlays(context)) return
         dismiss()
+
+        reducedMotion = BreakMotion.isReduced(config, ValueAnimator.areAnimatorsEnabled())
+        val palette = BreakPalette.of(config.highContrast)
 
         totalMs = (config.breakSeconds * 1000L).coerceAtLeast(1000L)
         val alreadyElapsed = (totalMs - remainingMs).coerceAtLeast(0L)
@@ -82,13 +96,13 @@ class BlinkOverlayController(
         }.apply {
             setBackgroundColor(Color.parseColor("#0F1115"))
             isFocusableInTouchMode = true
-            alpha = 0f
+            alpha = if (reducedMotion) 1f else 0f
         }
 
         // Top-right quiet close button so Back/dismiss is always accessible even in strict mode.
         val closeBtn = TextView(context).apply {
             text = "×"
-            setTextColor(Color.parseColor("#9AA5B4"))
+            setTextColor(palette.muted.toArgb())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
             gravity = Gravity.CENTER
             contentDescription = "Dismiss break"
@@ -112,7 +126,7 @@ class BlinkOverlayController(
 
         val ruleView = TextView(context).apply {
             text = BlinkTimer.formatRuleText(config.workSeconds, config.breakSeconds)
-            setTextColor(Color.parseColor("#E8EDF2"))
+            setTextColor(palette.text.toArgb())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
             gravity = Gravity.CENTER
             setLineSpacing(dp(4).toFloat(), 1f)
@@ -131,12 +145,13 @@ class BlinkOverlayController(
         val ringSize = dp(260)
         val ringContainer = FrameLayout(context)
         val ring = ProgressRingView(context).apply {
+            setColors(accent = palette.accent.toArgb(), track = palette.track.toArgb())
             progress = (remainingMs.toFloat() / totalMs.toFloat()).coerceIn(0f, 1f)
         }
         val count = TextView(context).apply {
             val initSecs = ceil(remainingMs / 1000.0).toLong().coerceAtLeast(0L)
             text = if (initSecs < 60L) initSecs.toString() else BlinkTimer.formatRemaining(initSecs)
-            setTextColor(Color.parseColor("#E8EDF2"))
+            setTextColor(palette.text.toArgb())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 72f)
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             fontFeatureSettings = "tnum"
@@ -148,7 +163,7 @@ class BlinkOverlayController(
 
         val cueView = TextView(context).apply {
             text = config.breakCaption(cueText)
-            setTextColor(Color.parseColor("#9AA5B4"))
+            setTextColor(palette.muted.toArgb())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
             gravity = Gravity.CENTER
         }
@@ -171,13 +186,13 @@ class BlinkOverlayController(
         fun makePillButton(label: String, onClick: () -> Unit): Button = Button(context).apply {
             text = label
             isAllCaps = false
-            setTextColor(Color.parseColor("#9AA5B4"))
+            setTextColor(palette.muted.toArgb())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(999).toFloat()
                 setColor(Color.TRANSPARENT)
-                setStroke(dp(1), Color.parseColor("#33E8EDF2"))
+                setStroke(dp(palette.buttonBorderDp), palette.buttonBorder.toArgb())
             }
             setPadding(dp(24), dp(12), dp(24), dp(12))
             minimumHeight = dp(46)
@@ -210,7 +225,7 @@ class BlinkOverlayController(
         column.addView(btnRow)
         val hintView = TextView(context).apply {
             text = if (config.strictMode) "Strict mode · Tap × or Back to dismiss" else "Tap × or Back to dismiss"
-            setTextColor(Color.parseColor("#697485"))
+            setTextColor(palette.hint.toArgb())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             gravity = Gravity.CENTER
         }
@@ -246,7 +261,9 @@ class BlinkOverlayController(
             ringView = ring
             countdownText = count
             root.requestFocus()
-            root.animate().alpha(1f).setDuration(220L).start()
+            if (!reducedMotion) {
+                root.animate().alpha(1f).setDuration(220L).start()
+            }
             animating = true
             Choreographer.getInstance().postFrameCallback(frameCallback)
         }
