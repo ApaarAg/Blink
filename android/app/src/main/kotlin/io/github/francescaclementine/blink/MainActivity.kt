@@ -68,6 +68,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -84,6 +86,8 @@ import io.github.francescaclementine.blink.core.BlinkSnapshot
 import io.github.francescaclementine.blink.core.BlinkStatsModel
 import io.github.francescaclementine.blink.core.BlinkTimer
 import io.github.francescaclementine.blink.core.BreakMode
+import io.github.francescaclementine.blink.core.DailyStats
+import io.github.francescaclementine.blink.core.StatsSummary
 import io.github.francescaclementine.blink.service.BlinkService
 import io.github.francescaclementine.blink.ui.theme.BlinkAccent
 import io.github.francescaclementine.blink.ui.theme.BlinkAccentBorder
@@ -641,9 +645,11 @@ private fun MiniStat(label: String, value: String, accent: Boolean = false) {
     }
 }
 
+private enum class StatsRange { TODAY, WEEK, MONTH }
+
 @Composable
 private fun StatsScreen(snapshot: BlinkSnapshot) {
-    var showWeek by remember { mutableStateOf(false) }
+    var range by remember { mutableStateOf(StatsRange.TODAY) }
     val dateFmt = remember { DateTimeFormatter.ofPattern("EEE dd") }
 
     Column(
@@ -657,11 +663,14 @@ private fun StatsScreen(snapshot: BlinkSnapshot) {
         Text(stringResource(R.string.stats_storage_note), fontSize = 12.sp, color = BlinkTextSubtle)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterPill(stringResource(R.string.today), selected = !showWeek, onClick = { showWeek = false })
-            FilterPill(stringResource(R.string.seven_days), selected = showWeek, onClick = { showWeek = true })
+            FilterPill(stringResource(R.string.today), selected = range == StatsRange.TODAY, onClick = { range = StatsRange.TODAY })
+            FilterPill(stringResource(R.string.seven_days), selected = range == StatsRange.WEEK, onClick = { range = StatsRange.WEEK })
+            FilterPill(stringResource(R.string.thirty_days), selected = range == StatsRange.MONTH, onClick = { range = StatsRange.MONTH })
         }
 
-        if (!showWeek) {
+        if (range == StatsRange.MONTH) {
+            MonthStats(snapshot.monthStats)
+        } else if (range == StatsRange.TODAY) {
             BlinkCard {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Column {
@@ -723,6 +732,68 @@ private fun StatsScreen(snapshot: BlinkSnapshot) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MonthStats(days: List<DailyStats>) {
+    val summary = remember(days) { StatsSummary.of(days) }
+
+    BlinkCard {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column {
+                Text(
+                    text = summary.completedBreaks.toString(),
+                    fontSize = 44.sp,
+                    fontWeight = FontWeight.Light,
+                    color = BlinkText,
+                )
+                Text(stringResource(R.string.completed_breaks_month), fontSize = 13.sp, color = BlinkTextMuted)
+                Text(
+                    text = if (summary.completedBreaks > 0) {
+                        stringResource(R.string.month_note)
+                    } else {
+                        stringResource(R.string.month_note_empty)
+                    },
+                    fontSize = 12.sp,
+                    color = BlinkTextSubtle,
+                )
+            }
+            MonthChart(days)
+            HorizontalDivider(color = BlinkBorder)
+            StatRow(stringResource(R.string.average_daily_screen_time), BlinkStatsModel.formatActiveTime(summary.averageActiveSeconds))
+            StatRow(stringResource(R.string.days_with_completed_break), summary.daysWithBreak.toString(), accent = true)
+        }
+    }
+}
+
+/** Completed breaks per day, oldest on the left. Days without breaks keep a quiet mark. */
+@Composable
+private fun MonthChart(days: List<DailyStats>) {
+    val description = stringResource(R.string.month_chart_description)
+    val max = days.maxOfOrNull { it.completedBreaks }?.coerceAtLeast(1) ?: 1
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(72.dp)
+            .semantics { contentDescription = description },
+    ) {
+        if (days.isEmpty()) return@Canvas
+        val step = size.width / days.size
+        val barWidth = step * 0.62f
+        days.forEachIndexed { idx, day ->
+            val hasBreaks = day.completedBreaks > 0
+            val barHeight = if (hasBreaks) {
+                (size.height * day.completedBreaks / max).coerceAtLeast(4.dp.toPx())
+            } else {
+                2.dp.toPx()
+            }
+            drawRect(
+                color = if (hasBreaks) BlinkAccent else BlinkBorderStrong,
+                topLeft = Offset(step * idx + (step - barWidth) / 2f, size.height - barHeight),
+                size = Size(barWidth, barHeight),
+            )
         }
     }
 }
