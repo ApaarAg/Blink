@@ -51,6 +51,7 @@ class BlinkTimer(
 
     private var deadlineMs: Long = 0L
     private var pausedRemainingMs: Long = workMs
+    private var breakDurationOverrideMs: Long? = null
     private var timedPauseDeadlineMs: Long = 0L
     private var awayStartedMs: Long = 0L
     private var phaseBeforeAway: BlinkPhase = BlinkPhase.STOPPED
@@ -89,8 +90,10 @@ class BlinkTimer(
                 warnedThisCycle = rem <= PRE_BREAK_WARN_MS
             }
             BlinkPhase.BREAK -> {
-                val rem = remainingMs(nowMs).coerceAtMost(breakMs)
-                phaseDurationMs = if (movementBreakActive) 120000L else breakMs
+                val activeBreakMs = breakDurationOverrideMs
+                    ?: if (movementBreakActive) 120000L else breakMs
+                val rem = remainingMs(nowMs).coerceAtMost(activeBreakMs)
+                phaseDurationMs = activeBreakMs
                 deadlineMs = nowMs + rem
             }
             BlinkPhase.PAUSED -> {
@@ -107,6 +110,7 @@ class BlinkTimer(
         deadlineMs = nowMs + workMs
         timedPauseDeadlineMs = 0L
         warnedThisCycle = false
+        breakDurationOverrideMs = null
         lastNowMs = nowMs
     }
 
@@ -114,6 +118,7 @@ class BlinkTimer(
         phase = BlinkPhase.STOPPED
         phaseDurationMs = workMs
         pausedRemainingMs = workMs
+        breakDurationOverrideMs = null
         deadlineMs = 0L
         timedPauseDeadlineMs = 0L
         awayStartedMs = 0L
@@ -153,15 +158,18 @@ class BlinkTimer(
         lastNowMs = nowMs
     }
 
-    fun breakNow(nowMs: Long) {
+    fun breakNow(nowMs: Long, durationOverrideMs: Long? = null) {
+        if (durationOverrideMs != null && durationOverrideMs <= 0L) return
         if (phase == BlinkPhase.STOPPED) {
             lastNowMs = nowMs
         }
-        eyeBreaksSinceMovement++
-        movementBreakActive = stretchReminderEnabled && (movementBreakPending || eyeBreaksSinceMovement >= 4)
+        if (durationOverrideMs == null) eyeBreaksSinceMovement++
+        movementBreakActive = durationOverrideMs == null &&
+            stretchReminderEnabled && (movementBreakPending || eyeBreaksSinceMovement >= 4)
         if (movementBreakActive) { movementBreakPending = false; eyeBreaksSinceMovement = 0; stretchAccumMs = 0L }
         phase = BlinkPhase.BREAK
-        phaseDurationMs = if (movementBreakActive) 120000L else breakMs
+        breakDurationOverrideMs = durationOverrideMs
+        phaseDurationMs = durationOverrideMs ?: if (movementBreakActive) 120000L else breakMs
         deadlineMs = nowMs + phaseDurationMs
         timedPauseDeadlineMs = 0L
         warnedThisCycle = true
@@ -169,10 +177,12 @@ class BlinkTimer(
     }
 
     fun skip(nowMs: Long) {
+        breakDurationOverrideMs = null
         start(nowMs)
     }
 
     fun snooze(nowMs: Long) {
+        breakDurationOverrideMs = null
         phase = BlinkPhase.WORK
         phaseDurationMs = snoozeMs
         deadlineMs = nowMs + snoozeMs

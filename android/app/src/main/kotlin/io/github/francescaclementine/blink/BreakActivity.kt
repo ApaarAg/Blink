@@ -109,7 +109,9 @@ class BreakActivity : ComponentActivity() {
                     ruleText = formatRuleText(
                         snapshot.config.workSeconds,
                         snapshot.config.breakSeconds,
-                    ),
+                    ).let {
+                        if (snapshot.focusRestActive) getString(R.string.focus_break_title) else it
+                    },
                     cueText = snapshot.config.breakCaption(snapshot.breakPrompt),
                     remainingSeconds = liveRemainingSeconds,
                     progress = liveProgress,

@@ -32,6 +32,12 @@ blink_timer_lib = static_library(
   include_directories: include_directories('src'),
 )
 
+blink_focus_session_lib = static_library(
+  'blink_focus_session',
+  files('src/focus_session.c'),
+  include_directories: include_directories('src'),
+)
+
 blink_cli_remote_lib = static_library(
   'blink_cli_remote',
   files('src/cli_remote.c'),
@@ -63,6 +69,14 @@ test_timer = executable(
   link_with: blink_timer_lib,
 )
 test('timer', test_timer)
+
+test_focus_session = executable(
+  'test_focus_session',
+  files('tests/test_focus_session.c'),
+  include_directories: include_directories('src'),
+  link_with: blink_focus_session_lib,
+)
+test('focus_session', test_focus_session)
 
 test_config = executable(
   'test_config',

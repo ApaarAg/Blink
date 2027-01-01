@@ -32,6 +32,9 @@ import io.github.francescaclementine.blink.core.BlinkStatsModel
 import io.github.francescaclementine.blink.core.BlinkStatsStore
 import io.github.francescaclementine.blink.widget.BlinkWidgetUpdater
 import io.github.francescaclementine.blink.core.BlinkTimer
+import io.github.francescaclementine.blink.core.FocusSession
+import io.github.francescaclementine.blink.core.FocusSessionEvent
+import io.github.francescaclementine.blink.core.FocusSessionState
 import io.github.francescaclementine.blink.core.BreakMode
 import io.github.francescaclementine.blink.core.HydrationReminder
 import io.github.francescaclementine.blink.core.HydrationStore
@@ -45,6 +48,7 @@ class BlinkService : Service() {
     private lateinit var config: BlinkConfig
     private lateinit var stats: BlinkStatsModel
     private lateinit var timer: BlinkTimer
+    private val focusSession = FocusSession()
     private lateinit var overlay: BlinkOverlayController
     private lateinit var soundController: AndroidBreakSoundController
 
@@ -52,6 +56,9 @@ class BlinkService : Service() {
     private var receiverRegistered = false
     private var breakPromptIndex = 0
     private var currentBreakPrompt = ""
+    private var focusCyclePaused = false
+    private var focusPausedByScreen = false
+    private var focusRestActive = false
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -62,11 +69,19 @@ class BlinkService : Service() {
                     overlay.dismiss()
                     dismissBreakNotification()
                     timer.onScreenOff(now)
+                    if (focusSession.state == FocusSessionState.RUNNING) {
+                        focusPausedByScreen = focusSession.pause(now)
+                    }
+                    if (focusRestActive) focusRestActive = false
                     statsStore.save(stats)
                     publishAndNotify(now)
                 }
                 Intent.ACTION_SCREEN_ON -> {
                     timer.onScreenOn(now)
+                    if (focusPausedByScreen) {
+                        focusSession.resume(now)
+                        focusPausedByScreen = false
+                    }
                     publishAndNotify(now)
                     scheduleNextTick(now)
                 }
@@ -134,15 +149,29 @@ class BlinkService : Service() {
                         timer.onScreenOff(now)
                     }
                 }
-                enterForeground(buildStatusNotification(now))
                 publishAndNotify(now)
                 scheduleNextTick(now)
             }
+            ACTION_START_FOCUS -> startFocusSession(intent, now)
+            ACTION_PAUSE_FOCUS -> {
+                focusSession.pause(now)
+                publishAndNotify(now)
+                scheduleNextTick(now)
+            }
+            ACTION_RESUME_FOCUS -> {
+                focusSession.resume(now)
+                publishAndNotify(now)
+                scheduleNextTick(now)
+            }
+            ACTION_STOP_FOCUS -> stopFocusSession(now)
             ACTION_STOP -> {
                 handler.removeCallbacks(tickRunnable)
                 overlay.dismiss()
                 dismissBreakNotification()
                 dismissWarningNotification()
+                focusSession.stop()
+                focusRestActive = false
+                focusCyclePaused = false
                 timer.stop()
                 statsStore.save(stats)
                 BlinkRuntime.publish(timer, config, stats, now)
@@ -218,15 +247,69 @@ class BlinkService : Service() {
         return START_STICKY
     }
 
+    private fun startFocusSession(intent: Intent, now: Long) {
+        enterForeground(buildStatusNotification(now))
+        val durationSeconds = intent.getIntExtra(EXTRA_FOCUS_SECONDS, 0)
+        val breakSeconds = intent.getIntExtra(EXTRA_FOCUS_BREAK_SECONDS, 0)
+        if (focusSession.state != FocusSessionState.STOPPED || focusRestActive ||
+            (timer.phase != BlinkPhase.STOPPED && timer.phase != BlinkPhase.WORK) ||
+            !focusSession.start(durationSeconds, breakSeconds, now)
+        ) {
+            if (timer.phase == BlinkPhase.STOPPED &&
+                focusSession.state == FocusSessionState.STOPPED &&
+                !focusRestActive
+            ) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            } else {
+                publishAndNotify(now)
+                scheduleNextTick(now)
+            }
+            return
+        }
+
+        focusCyclePaused = timer.phase == BlinkPhase.WORK
+        if (focusCyclePaused) {
+            timer.pause(now)
+        }
+        dismissWarningNotification()
+        enterForeground(buildStatusNotification(now))
+        publishAndNotify(now)
+        scheduleNextTick(now)
+    }
+
+    private fun stopFocusSession(now: Long) {
+        if (!focusSession.stop()) return
+        if (focusCyclePaused) {
+            timer.resume(now)
+            val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (!powerManager.isInteractive) {
+                timer.onScreenOff(now)
+            }
+            focusCyclePaused = false
+        } else if (timer.phase == BlinkPhase.STOPPED) {
+            focusPausedByScreen = false
+            publishAndNotify(now)
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
+        focusPausedByScreen = false
+        publishAndNotify(now)
+        scheduleNextTick(now)
+    }
+
     private fun handleSkip() {
         val now = SystemClock.elapsedRealtime()
         overlay.dismiss()
         dismissBreakNotification()
         dismissWarningNotification()
-        if (timer.phase == BlinkPhase.BREAK) {
+        if (timer.phase == BlinkPhase.BREAK && !focusRestActive) {
             stats.recordSkipped(LocalDate.now())
             statsStore.save(stats)
         }
+        focusRestActive = false
+        focusCyclePaused = false
         timer.skip(now)
         publishAndNotify(now)
         scheduleNextTick(now)
@@ -237,10 +320,12 @@ class BlinkService : Service() {
         overlay.dismiss()
         dismissBreakNotification()
         dismissWarningNotification()
-        if (timer.phase == BlinkPhase.BREAK) {
+        if (timer.phase == BlinkPhase.BREAK && !focusRestActive) {
             stats.recordSnoozed(LocalDate.now())
             statsStore.save(stats)
         }
+        focusRestActive = false
+        focusCyclePaused = false
         timer.snooze(now)
         publishAndNotify(now)
         scheduleNextTick(now)
@@ -248,6 +333,17 @@ class BlinkService : Service() {
 
     private fun onTick() {
         val now = SystemClock.elapsedRealtime()
+        if (focusSession.tick(now) == FocusSessionEvent.COMPLETED) {
+            if (focusCyclePaused) {
+                timer.resume(now)
+                focusCyclePaused = false
+            }
+            focusRestActive = true
+            currentBreakPrompt = getString(R.string.focus_break_prompt)
+            dismissWarningNotification()
+            timer.breakNow(now, focusSession.restorativeBreakMs)
+            presentBreak(now)
+        }
         val result = timer.tick(now)
         val water = HydrationStore(this).load(LocalDate.now())
         if (waterReminder.onActive(result.activeDeltaMs, water)) postWaterNotification()
@@ -270,9 +366,14 @@ class BlinkService : Service() {
                 BlinkEvent.BREAK_COMPLETED -> {
                     overlay.dismiss()
                     dismissBreakNotification()
-                    stats.recordCompleted(LocalDate.now())
-                    statsStore.save(stats)
-                    playChimeIfEnabled()
+                    if (focusRestActive) {
+                        focusRestActive = false
+                        currentBreakPrompt = resources.getStringArray(R.array.break_prompts).first()
+                    } else {
+                        stats.recordCompleted(LocalDate.now())
+                        statsStore.save(stats)
+                        playChimeIfEnabled()
+                    }
                 }
                 BlinkEvent.STRETCH_REMINDER -> postStretchNotification()
             }
@@ -284,6 +385,10 @@ class BlinkService : Service() {
 
     private fun scheduleNextTick(now: Long) {
         handler.removeCallbacks(tickRunnable)
+        if (focusSession.state == FocusSessionState.RUNNING) {
+            handler.postDelayed(tickRunnable, 1000L)
+            return
+        }
         val delayMs = when (timer.phase) {
             BlinkPhase.STOPPED, BlinkPhase.AWAY -> return
             BlinkPhase.BREAK -> 1000L
@@ -321,7 +426,13 @@ class BlinkService : Service() {
         val remMs = timer.remainingMs(now)
         val useOverlay = config.breakMode == BreakMode.OVERLAY && Settings.canDrawOverlays(this)
         if (useOverlay) {
-            overlay.show(config, remMs, if (timer.movementBreakActive) movementCue(120000L - remMs) else currentBreakPrompt)
+            overlay.show(
+                config,
+                remMs,
+                if (timer.movementBreakActive) movementCue(120000L - remMs) else currentBreakPrompt,
+                restorative = focusRestActive,
+                totalDurationMs = timer.phaseDurationMs,
+            )
         } else {
             postBreakNotification()
             if (config.breakMode == BreakMode.OVERLAY) {
@@ -360,18 +471,37 @@ class BlinkService : Service() {
     }
 
     private fun publishAndNotify(now: Long) {
-        BlinkRuntime.publish(timer, config, stats, now, currentBreakPrompt)
+        BlinkRuntime.publish(
+            timer,
+            config,
+            stats,
+            now,
+            currentBreakPrompt,
+            focusSession,
+            focusRestActive,
+        )
         runCatching { BlinkWidgetUpdater.updateAll(this) }
-        if (timer.phase != BlinkPhase.STOPPED) {
+        if (timer.phase != BlinkPhase.STOPPED || focusSession.state != FocusSessionState.STOPPED) {
             runCatching { nm.notify(NOTIF_STATUS_ID, buildStatusNotification(now)) }
         }
     }
 
     private fun buildStatusNotification(now: Long): Notification {
-        val rem = timer.remainingSeconds(now)
-        val (title, text) = when (timer.phase) {
+        val focusRunning = focusSession.state == FocusSessionState.RUNNING
+        val rem = if (focusRunning) focusSession.remainingSeconds(now) else timer.remainingSeconds(now)
+        val (title, text) = if (focusRunning) {
+            "${getString(R.string.focus_session)} · ${BlinkTimer.formatRemaining(rem)}" to
+                getString(R.string.focus_remaining, BlinkTimer.formatRemaining(rem))
+        } else if (focusSession.state == FocusSessionState.PAUSED) {
+            "${getString(R.string.focus_session)} · ${getString(R.string.focus_paused)}" to
+                getString(R.string.focus_remaining, BlinkTimer.formatRemaining(focusSession.remainingSeconds(now)))
+        } else when (timer.phase) {
             BlinkPhase.WORK -> "${getString(R.string.app_name)} · ${BlinkTimer.formatRemaining(rem)}" to getString(R.string.next_eye_break_in, BlinkTimer.formatRemaining(rem))
-            BlinkPhase.BREAK -> getString(R.string.notification_break_countdown, rem.toInt()) to getString(R.string.look_20_feet_and_blink)
+            BlinkPhase.BREAK -> if (focusRestActive) {
+                getString(R.string.focus_restorative_break) to getString(R.string.focus_break_prompt)
+            } else {
+                getString(R.string.notification_break_countdown, rem.toInt()) to getString(R.string.look_20_feet_and_blink)
+            }
             BlinkPhase.PAUSED -> {
                 val timed = timer.timedPauseRemainingSeconds(now)
                 if (timed > 0L) {
@@ -402,13 +532,21 @@ class BlinkService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
 
-        if (timer.phase == BlinkPhase.PAUSED) {
+        if (focusRunning) {
+            builder.addAction(0, getString(R.string.pause), servicePendingIntent(ACTION_PAUSE_FOCUS, 31))
+            builder.addAction(0, getString(R.string.stop_focus), servicePendingIntent(ACTION_STOP_FOCUS, 32))
+        } else if (focusSession.state == FocusSessionState.PAUSED) {
+            builder.addAction(0, getString(R.string.resume), servicePendingIntent(ACTION_RESUME_FOCUS, 33))
+            builder.addAction(0, getString(R.string.stop_focus), servicePendingIntent(ACTION_STOP_FOCUS, 34))
+        } else if (timer.phase == BlinkPhase.PAUSED) {
             builder.addAction(0, getString(R.string.resume), servicePendingIntent(ACTION_RESUME, 11))
         } else if (timer.phase == BlinkPhase.WORK) {
             builder.addAction(0, getString(R.string.pause), servicePendingIntent(ACTION_PAUSE, 12))
             builder.addAction(0, getString(R.string.break_now), servicePendingIntent(ACTION_BREAK_NOW, 13))
         }
-        builder.addAction(0, getString(R.string.stop), servicePendingIntent(ACTION_STOP, 14))
+        if (!focusRunning && focusSession.state != FocusSessionState.PAUSED) {
+            builder.addAction(0, getString(R.string.stop), servicePendingIntent(ACTION_STOP, 14))
+        }
         return builder.build()
     }
 
@@ -461,8 +599,16 @@ class BlinkService : Service() {
 
         val builder = NotificationCompat.Builder(this, CHANNEL_BREAK)
             .setSmallIcon(R.drawable.ic_stat_blink)
-            .setContentTitle(getString(R.string.time_for_eye_break))
-            .setContentText(getString(R.string.break_notification_text, config.breakSeconds))
+            .setContentTitle(
+                getString(if (focusRestActive) R.string.focus_restorative_break else R.string.time_for_eye_break),
+            )
+            .setContentText(
+                if (focusRestActive) {
+                    getString(R.string.focus_break_prompt)
+                } else {
+                    getString(R.string.break_notification_text, config.breakSeconds)
+                },
+            )
             .setContentIntent(breakIntent)
             .setFullScreenIntent(breakIntent, true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -540,6 +686,12 @@ class BlinkService : Service() {
         const val ACTION_SKIP = "io.github.francescaclementine.blink.SKIP"
         const val ACTION_SNOOZE = "io.github.francescaclementine.blink.SNOOZE"
         const val ACTION_RELOAD_CONFIG = "io.github.francescaclementine.blink.RELOAD_CONFIG"
+        const val ACTION_START_FOCUS = "io.github.francescaclementine.blink.START_FOCUS"
+        const val ACTION_PAUSE_FOCUS = "io.github.francescaclementine.blink.PAUSE_FOCUS"
+        const val ACTION_RESUME_FOCUS = "io.github.francescaclementine.blink.RESUME_FOCUS"
+        const val ACTION_STOP_FOCUS = "io.github.francescaclementine.blink.STOP_FOCUS"
+        const val EXTRA_FOCUS_SECONDS = "io.github.francescaclementine.blink.FOCUS_SECONDS"
+        const val EXTRA_FOCUS_BREAK_SECONDS = "io.github.francescaclementine.blink.FOCUS_BREAK_SECONDS"
 
         private const val CHANNEL_STATUS = "blink_status"
         private const val CHANNEL_BREAK = "blink_break"
@@ -552,11 +704,20 @@ class BlinkService : Service() {
 
         fun sendAction(context: Context, action: String) {
             val intent = Intent(context, BlinkService::class.java).apply { this.action = action }
-            if (action == ACTION_START || action == ACTION_BREAK_NOW) {
+            if (action == ACTION_START || action == ACTION_BREAK_NOW || action == ACTION_START_FOCUS) {
                 ContextCompat.startForegroundService(context, intent)
             } else {
                 context.startService(intent)
             }
+        }
+
+        fun sendFocusAction(context: Context, durationSeconds: Int, breakSeconds: Int) {
+            val intent = Intent(context, BlinkService::class.java).apply {
+                action = ACTION_START_FOCUS
+                putExtra(EXTRA_FOCUS_SECONDS, durationSeconds)
+                putExtra(EXTRA_FOCUS_BREAK_SECONDS, breakSeconds)
+            }
+            ContextCompat.startForegroundService(context, intent)
         }
     }
 }

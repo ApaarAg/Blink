@@ -2,6 +2,7 @@
 #include "cli_remote.h"
 #include "config.h"
 #include "display_backend.h"
+#include "focus_session.h"
 #include "hydration_store.h"
 #include "overlay.h"
 #include "settings.h"
@@ -24,6 +25,7 @@ typedef struct {
     BlinkConfig config;
     BlinkStats stats;
     BlinkTimer timer;
+    BlinkFocusSession focus_session;
     BlinkActivity *activity;
     BlinkOverlay *overlay;
     BlinkSettings *settings;
@@ -44,6 +46,9 @@ typedef struct {
     bool has_active_sample;
     bool stats_dirty;
     bool sleep_tracking;
+    bool focus_cycle_paused;
+    bool focus_paused_by_lock;
+    bool focus_rest_active;
     uint64_t break_prompt_index;
     int64_t last_idle_ms;
     bool initialized;
@@ -69,6 +74,68 @@ static void cancel_timer_source(BlinkApp *app) {
     }
 }
 
+static void schedule_timer(BlinkApp *app);
+static void update_tray(BlinkApp *app, int64_t now_ms);
+static void handle_timer_event(BlinkApp *app,
+                               BlinkTimerEvent event,
+                               int64_t now_ms);
+
+static void on_tray_focus_start(int64_t duration_seconds,
+                                int64_t break_seconds,
+                                void *user_data) {
+    BlinkApp *app = user_data;
+    if (app->focus_rest_active ||
+        blink_focus_session_state(&app->focus_session) != BLINK_FOCUS_STOPPED ||
+        blink_timer_state(&app->timer) != BLINK_TIMER_WORK) {
+        return;
+    }
+
+    int64_t now_ms = blink_timer_monotonic_ms();
+    if (!blink_focus_session_start(&app->focus_session, duration_seconds,
+                                   break_seconds, now_ms)) {
+        return;
+    }
+    app->focus_cycle_paused = true;
+    BlinkTimerEvent event = blink_timer_pause(&app->timer, now_ms);
+    handle_timer_event(app, event, now_ms);
+    schedule_timer(app);
+}
+
+static void on_tray_focus_pause(void *user_data) {
+    BlinkApp *app = user_data;
+    if (blink_focus_session_pause(&app->focus_session,
+                                  blink_timer_monotonic_ms())) {
+        update_tray(app, blink_timer_monotonic_ms());
+        schedule_timer(app);
+    }
+}
+
+static void on_tray_focus_resume(void *user_data) {
+    BlinkApp *app = user_data;
+    if (blink_focus_session_resume(&app->focus_session,
+                                   blink_timer_monotonic_ms())) {
+        update_tray(app, blink_timer_monotonic_ms());
+        schedule_timer(app);
+    }
+}
+
+static void on_tray_focus_stop(void *user_data) {
+    BlinkApp *app = user_data;
+    int64_t now_ms = blink_timer_monotonic_ms();
+    if (!blink_focus_session_stop(&app->focus_session)) {
+        return;
+    }
+    if (app->focus_cycle_paused) {
+        BlinkTimerEvent event = blink_timer_resume(&app->timer, now_ms);
+        app->focus_cycle_paused = false;
+        handle_timer_event(app, event, now_ms);
+    } else {
+        update_tray(app, now_ms);
+    }
+    app->focus_paused_by_lock = false;
+    schedule_timer(app);
+}
+
 static double compute_progress(const BlinkTimer *timer, int64_t now_ms) {
     int64_t total_ms = blink_timer_total_ms(timer);
     int64_t rem_ms = blink_timer_remaining_ms(timer, now_ms);
@@ -85,8 +152,6 @@ static double compute_progress(const BlinkTimer *timer, int64_t now_ms) {
     return frac;
 }
 
-static void schedule_timer(BlinkApp *app);
-
 static void refresh_water(BlinkApp *app);
 
 static void update_tray(BlinkApp *app, int64_t now_ms) {
@@ -96,6 +161,19 @@ static void update_tray(BlinkApp *app, int64_t now_ms) {
                       blink_timer_is_break_deferred(&app->timer),
                       blink_timer_remaining_seconds(&app->timer, now_ms),
                       blink_timer_pause_remaining_seconds(&app->timer, now_ms));
+    int64_t focus_remaining = app->focus_rest_active
+                                  ? blink_timer_remaining_seconds(&app->timer,
+                                                                  now_ms)
+                                  : blink_focus_session_remaining_seconds(
+                                        &app->focus_session, now_ms);
+    bool can_start_focus =
+        blink_focus_session_state(&app->focus_session) == BLINK_FOCUS_STOPPED &&
+        !app->focus_rest_active &&
+        blink_timer_state(&app->timer) == BLINK_TIMER_WORK;
+    blink_tray_update_focus(app->tray,
+                            blink_focus_session_state(&app->focus_session),
+                            focus_remaining, app->focus_rest_active,
+                            can_start_focus);
 }
 
 static void close_warning_notification(BlinkApp *app) {
@@ -247,18 +325,26 @@ static void handle_timer_event(BlinkApp *app,
                                BlinkTimerEvent event,
                                int64_t now_ms) {
     rollover_stats_if_needed(app, now_ms);
+    bool focus_rest_event = app->focus_rest_active;
 
     switch (event) {
     case BLINK_TIMER_EVENT_BREAK_STARTED:
         app->has_active_sample = false;
         close_warning_notification(app);
         play_break_sound(app);
-        blink_overlay_set_cue_text(
-            app->overlay,
-            blink_timer_break_prompt(app->config.rotating_prompts,
-                                     app->break_prompt_index));
-        if (app->config.rotating_prompts) {
-            app->break_prompt_index++;
+        blink_overlay_set_restorative(app->overlay, focus_rest_event);
+        if (focus_rest_event) {
+            blink_overlay_set_cue_text(
+                app->overlay,
+                "Rest your eyes, breathe slowly, and stretch gently if you like.");
+        } else {
+            blink_overlay_set_cue_text(
+                app->overlay,
+                blink_timer_break_prompt(app->config.rotating_prompts,
+                                         app->break_prompt_index));
+            if (app->config.rotating_prompts) {
+                app->break_prompt_index++;
+            }
         }
         blink_overlay_set_cycle_timing(app->overlay, app->timer.deadline_ms,
                                        blink_timer_total_ms(&app->timer));
@@ -268,27 +354,46 @@ static void handle_timer_event(BlinkApp *app,
         break;
     case BLINK_TIMER_EVENT_BREAK_FINISHED:
         blink_overlay_hide(app->overlay);
-        blink_stats_record_completed(&app->stats);
-        save_stats_now(app, now_ms);
+        if (focus_rest_event) {
+            app->focus_rest_active = false;
+            blink_overlay_set_restorative(app->overlay, false);
+        } else {
+            blink_stats_record_completed(&app->stats);
+            save_stats_now(app, now_ms);
+        }
         app->last_active_mono_ms = now_ms;
         app->has_active_sample = true;
         break;
     case BLINK_TIMER_EVENT_BREAK_SKIPPED:
         blink_overlay_hide(app->overlay);
-        blink_stats_record_skipped(&app->stats);
-        save_stats_now(app, now_ms);
+        if (focus_rest_event) {
+            app->focus_rest_active = false;
+            blink_overlay_set_restorative(app->overlay, false);
+        } else {
+            blink_stats_record_skipped(&app->stats);
+            save_stats_now(app, now_ms);
+        }
         app->last_active_mono_ms = now_ms;
         app->has_active_sample = true;
         break;
     case BLINK_TIMER_EVENT_BREAK_SNOOZED:
         blink_overlay_hide(app->overlay);
-        blink_stats_record_snoozed(&app->stats);
-        save_stats_now(app, now_ms);
+        if (focus_rest_event) {
+            app->focus_rest_active = false;
+            blink_overlay_set_restorative(app->overlay, false);
+        } else {
+            blink_stats_record_snoozed(&app->stats);
+            save_stats_now(app, now_ms);
+        }
         app->last_active_mono_ms = now_ms;
         app->has_active_sample = true;
         break;
     case BLINK_TIMER_EVENT_PAUSED:
     case BLINK_TIMER_EVENT_RESET:
+        if (app->focus_rest_active) {
+            app->focus_rest_active = false;
+            blink_overlay_set_restorative(app->overlay, false);
+        }
         app->has_active_sample = false;
         close_warning_notification(app);
         if (blink_overlay_is_visible(app->overlay)) {
@@ -326,6 +431,10 @@ static void on_overlay_snooze(void *user_data) {
 
 static void on_tray_toggle_pause(void *user_data) {
     BlinkApp *app = user_data;
+    if (blink_focus_session_state(&app->focus_session) != BLINK_FOCUS_STOPPED ||
+        app->focus_rest_active) {
+        return;
+    }
     int64_t now_ms = blink_timer_monotonic_ms();
     BlinkTimerEvent event = blink_timer_is_manually_paused(&app->timer)
                                 ? blink_timer_resume(&app->timer, now_ms)
@@ -336,6 +445,10 @@ static void on_tray_toggle_pause(void *user_data) {
 
 static void on_tray_pause_for(int64_t seconds, void *user_data) {
     BlinkApp *app = user_data;
+    if (blink_focus_session_state(&app->focus_session) != BLINK_FOCUS_STOPPED ||
+        app->focus_rest_active) {
+        return;
+    }
     int64_t now_ms = blink_timer_monotonic_ms();
     BlinkTimerEvent event =
         blink_timer_pause_for(&app->timer, seconds * 1000, now_ms);
@@ -345,6 +458,10 @@ static void on_tray_pause_for(int64_t seconds, void *user_data) {
 
 static void on_tray_break_now(void *user_data) {
     BlinkApp *app = user_data;
+    if (blink_focus_session_state(&app->focus_session) != BLINK_FOCUS_STOPPED ||
+        app->focus_rest_active) {
+        return;
+    }
     int64_t now_ms = blink_timer_monotonic_ms();
     BlinkTimerEvent event = blink_timer_break_now(&app->timer, now_ms);
     handle_timer_event(app, event, now_ms);
@@ -465,6 +582,33 @@ static gboolean on_timer_tick(gpointer user_data) {
 
     account_active_time(app, now_ms);
 
+    if (blink_focus_session_state(&app->focus_session) ==
+        BLINK_FOCUS_RUNNING) {
+        BlinkFocusEvent focus_event =
+            blink_focus_session_tick(&app->focus_session, now_ms);
+        if (focus_event == BLINK_FOCUS_EVENT_COMPLETED) {
+            if (app->focus_cycle_paused) {
+                (void)blink_timer_resume(&app->timer, now_ms);
+                app->focus_cycle_paused = false;
+            }
+            app->focus_rest_active = true;
+            BlinkTimerEvent break_event = blink_timer_break_for(
+                &app->timer,
+                app->focus_session.restorative_break_seconds * 1000, now_ms);
+            handle_timer_event(app, break_event, now_ms);
+            schedule_timer(app);
+            return G_SOURCE_REMOVE;
+        }
+        update_tray(app, now_ms);
+        schedule_timer(app);
+        return G_SOURCE_REMOVE;
+    }
+    if (blink_focus_session_state(&app->focus_session) ==
+        BLINK_FOCUS_PAUSED) {
+        update_tray(app, now_ms);
+        return G_SOURCE_REMOVE;
+    }
+
     if (blink_timer_is_manually_paused(&app->timer)) {
         BlinkTimerEvent event = blink_timer_tick(&app->timer, now_ms);
         handle_timer_event(app, event, now_ms);
@@ -517,6 +661,17 @@ static gboolean on_timer_tick(gpointer user_data) {
 
 static void schedule_timer(BlinkApp *app) {
     cancel_timer_source(app);
+
+    BlinkFocusState focus_state =
+        blink_focus_session_state(&app->focus_session);
+    if (focus_state == BLINK_FOCUS_PAUSED) {
+        return;
+    }
+    if (focus_state == BLINK_FOCUS_RUNNING) {
+        app->timer_source_id =
+            g_timeout_add_seconds(1, on_timer_tick, app);
+        return;
+    }
 
     int64_t now_ms = blink_timer_monotonic_ms();
     int64_t delay_ms = blink_timer_next_wakeup_ms(&app->timer, now_ms);
@@ -593,6 +748,14 @@ static void on_prepare_for_sleep(GDBusConnection *connection,
 static void apply_screen_lock(BlinkApp *app, bool locked) {
     int64_t mono_now_ms = blink_timer_monotonic_ms();
     int64_t boot_now_ms = blink_timer_boottime_ms();
+    if (locked &&
+        blink_focus_session_state(&app->focus_session) == BLINK_FOCUS_RUNNING) {
+        app->focus_paused_by_lock =
+            blink_focus_session_pause(&app->focus_session, mono_now_ms);
+    } else if (!locked && app->focus_paused_by_lock) {
+        (void)blink_focus_session_resume(&app->focus_session, mono_now_ms);
+        app->focus_paused_by_lock = false;
+    }
     BlinkTimerEvent event =
         blink_timer_set_locked(&app->timer, locked, mono_now_ms, boot_now_ms);
     if (!locked) {
@@ -858,6 +1021,10 @@ static void on_activate(GApplication *gapp, gpointer user_data) {
         .on_toggle_pause = on_tray_toggle_pause,
         .on_pause_for = on_tray_pause_for,
         .on_break_now = on_tray_break_now,
+        .on_focus_start = on_tray_focus_start,
+        .on_focus_pause = on_tray_focus_pause,
+        .on_focus_resume = on_tray_focus_resume,
+        .on_focus_stop = on_tray_focus_stop,
         .on_stats = on_tray_stats,
         .on_settings = on_tray_settings,
         .on_quit = on_tray_quit,

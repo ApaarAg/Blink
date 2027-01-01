@@ -9,6 +9,7 @@ Lightweight, offline 20-20-20 eye break reminder built with **Kotlin**, **Jetpac
   - **Full-screen overlay** (`SYSTEM_ALERT_WINDOW`) — true full-screen dark overlay with animated progress ring, `Look far away and blink.`, and dismiss button (`×` / Back always works, even in strict mode).
 - **Screen-off awareness** — pauses while the screen is off and resets the cycle after a configurable away threshold.
 - **Ongoing countdown notification** — shows remaining time with `Pause`, `Break now`, and `Stop` controls.
+- **Optional Focus sessions** — start Pomodoro (25/5), Deep work (50/10), or a custom focus duration from the Timer screen. Pause/resume or stop early; when focus completes, Blink shows a restorative break and returns to the regular cycle.
 - **Local config & stats** — durations, quick `Test 15s/5s` preset, break chime, strict mode, 60-min stretch reminder, start on boot, and Today / 7-day / 30-day stats stored locally as `stats.csv`. Zero network access.
 
 ## Build & Install

@@ -62,6 +62,7 @@ struct BlinkOverlay {
     bool fading_out;
     bool strict_mode;
     bool visible;
+    bool restorative;
     char cue_text[128];
     char break_note[BLINK_BREAK_NOTE_CAPACITY];
     GtkWidget *warning_window;
@@ -112,6 +113,12 @@ static void format_duration_words(int64_t seconds,
 static void format_rule_text(const BlinkOverlay *overlay,
                              char *buf,
                              size_t buf_size) {
+    if (overlay->restorative) {
+        snprintf(buf, buf_size,
+                 "Focus session complete. Take a restorative break and relax "
+                 "your eyes.");
+        return;
+    }
     char work_buf[32];
     char break_buf[32];
     format_duration_words(overlay->work_seconds, work_buf, sizeof(work_buf));
@@ -898,6 +905,13 @@ void blink_overlay_set_break_note(BlinkOverlay *overlay, const char *note) {
 void blink_overlay_set_cue_text(BlinkOverlay *overlay, const char *cue_text) {
     if (overlay == NULL) {
         return;
+    }
+
+    void blink_overlay_set_restorative(BlinkOverlay *overlay, bool restorative) {
+        if (overlay == NULL) {
+            return;
+        }
+        overlay->restorative = restorative;
     }
 
     const char *text = (cue_text != NULL && cue_text[0] != '\0')
