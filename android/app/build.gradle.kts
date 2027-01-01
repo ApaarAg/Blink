@@ -15,9 +15,16 @@ android {
     versionName = "0.3.0"
   }
 
+  // Google encrypts this block, so F-Droid cannot inspect it.
+  dependenciesInfo {
+    includeInApk = false
+    includeInBundle = false
+  }
+
   buildTypes {
     release {
       isMinifyEnabled = false
+      vcsInfo.include = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
   }
