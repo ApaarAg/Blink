@@ -18,6 +18,7 @@ data class BlinkSnapshot(
     val config: BlinkConfig = BlinkConfig(),
     val todayStats: DailyStats = DailyStats(LocalDate.now()),
     val weekStats: List<DailyStats> = emptyList(),
+    val monthStats: List<DailyStats> = emptyList(),
 )
 
 object BlinkRuntime {
@@ -41,6 +42,7 @@ object BlinkRuntime {
                 config = cfg,
                 todayStats = stats.forDate(today),
                 weekStats = stats.lastDays(today, 7),
+                monthStats = stats.lastDays(today, 30),
             )
             initialized = true
         }
@@ -71,6 +73,7 @@ object BlinkRuntime {
             config = config,
             todayStats = stats.forDate(today),
             weekStats = stats.lastDays(today, 7),
+            monthStats = stats.lastDays(today, 30),
         )
     }
 
@@ -88,6 +91,7 @@ object BlinkRuntime {
         _state.value = _state.value.copy(
             todayStats = stats.forDate(today),
             weekStats = stats.lastDays(today, 7),
+            monthStats = stats.lastDays(today, 30),
         )
     }
 }

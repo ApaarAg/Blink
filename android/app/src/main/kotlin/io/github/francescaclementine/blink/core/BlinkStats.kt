@@ -12,6 +12,29 @@ data class DailyStats(
     val activeSeconds: Long = 0L,
 )
 
+/** Calm totals over a range of days, used by the 30-day view. */
+data class StatsSummary(
+    val completedBreaks: Int = 0,
+    /** Mean over days with screen time, so days away do not drag it down. */
+    val averageActiveSeconds: Long = 0L,
+    val daysWithBreak: Int = 0,
+) {
+    companion object {
+        fun of(days: List<DailyStats>): StatsSummary {
+            val activeDays = days.filter { it.activeSeconds > 0L }
+            return StatsSummary(
+                completedBreaks = days.sumOf { it.completedBreaks },
+                averageActiveSeconds = if (activeDays.isEmpty()) {
+                    0L
+                } else {
+                    activeDays.sumOf { it.activeSeconds } / activeDays.size
+                },
+                daysWithBreak = days.count { it.completedBreaks > 0 },
+            )
+        }
+    }
+}
+
 /**
  * Pure Kotlin daily stats tracker matching desktop Blink's CSV schema:
  * date,completed_breaks,skipped_breaks,snoozed_breaks,active_seconds

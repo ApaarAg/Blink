@@ -33,10 +33,17 @@
     <string name="stats_storage_note">Stored locally as CSV · zero network access</string>
     <string name="today">Today</string>
     <string name="seven_days">7 days</string>
+    <string name="thirty_days">30 days</string>
     <string name="completed_breaks_today">completed breaks today</string>
     <string name="active_screen_time">Active screen time</string>
     <string name="skipped_breaks">Skipped breaks</string>
     <string name="snoozed_breaks">Snoozed breaks</string>
+    <string name="completed_breaks_month">completed breaks in the last 30 days</string>
+    <string name="month_note">Every break gives your eyes a rest.</string>
+    <string name="month_note_empty">Your completed breaks will show up here.</string>
+    <string name="month_chart_description">Completed breaks per day, oldest to today</string>
+    <string name="average_daily_screen_time">Average daily screen time</string>
+    <string name="days_with_completed_break">Days with a completed break</string>
     <string name="table_day">DAY</string>
     <string name="table_done">DONE</string>
     <string name="table_skip">SKIP</string>
