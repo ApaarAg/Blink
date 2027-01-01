@@ -31,6 +31,7 @@ static void assert_defaults(const BlinkConfig *cfg) {
     CHECK(cfg->idle_pause_seconds == 120);
     CHECK(cfg->idle_reset_seconds == 300);
     CHECK(!cfg->sound_enabled);
+    CHECK(cfg->sound_path[0] == '\0');
     CHECK(!cfg->strict_mode);
     CHECK(!cfg->stretch_reminder_enabled);
     CHECK(cfg->rotating_prompts);
@@ -64,6 +65,7 @@ static void test_save_and_load_roundtrip(const char *tmp_dir) {
         .idle_pause_seconds = 180,
         .idle_reset_seconds = 420,
         .sound_enabled = true,
+        .sound_path = "/usr/share/sounds/freedesktop/stereo/complete.oga",
         .strict_mode = true,
         .stretch_reminder_enabled = true,
         .rotating_prompts = false,
@@ -80,6 +82,8 @@ static void test_save_and_load_roundtrip(const char *tmp_dir) {
     CHECK(loaded.idle_pause_seconds == 180);
     CHECK(loaded.idle_reset_seconds == 420);
     CHECK(loaded.sound_enabled);
+    CHECK(strcmp(loaded.sound_path,
+                 "/usr/share/sounds/freedesktop/stereo/complete.oga") == 0);
     CHECK(loaded.strict_mode);
     CHECK(loaded.stretch_reminder_enabled);
     CHECK(!loaded.rotating_prompts);
@@ -104,6 +108,7 @@ static void test_save_and_load_roundtrip(const char *tmp_dir) {
     CHECK(loaded.idle_pause_seconds == 600);
     CHECK(loaded.idle_reset_seconds == 600);
     CHECK(loaded.sound_enabled);
+    CHECK(loaded.sound_path[0] == '\0');
 
     g_unlink(path);
     char *nested_blink = g_path_get_dirname(path);

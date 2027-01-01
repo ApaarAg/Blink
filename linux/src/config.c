@@ -104,6 +104,7 @@ void blink_config_set_defaults(BlinkConfig *cfg) {
     cfg->idle_pause_seconds = BLINK_DEFAULT_IDLE_PAUSE_SECONDS;
     cfg->idle_reset_seconds = BLINK_DEFAULT_IDLE_RESET_SECONDS;
     cfg->sound_enabled = false;
+    cfg->sound_path[0] = '\0';
     cfg->strict_mode = false;
     cfg->stretch_reminder_enabled = false;
     cfg->rotating_prompts = true;
@@ -141,6 +142,8 @@ void blink_config_sanitize(BlinkConfig *cfg) {
                 ? BLINK_DEFAULT_IDLE_RESET_SECONDS
                 : cfg->idle_pause_seconds;
     }
+
+    cfg->sound_path[sizeof(cfg->sound_path) - 1] = '\0';
 }
 
 char *blink_config_default_path(void) {
@@ -192,6 +195,23 @@ bool blink_config_load(BlinkConfig *cfg, const char *path) {
         kf, "idle_reset_seconds", BLINK_CONFIG_MIN_IDLE_SECONDS,
         BLINK_CONFIG_MAX_IDLE_SECONDS, BLINK_DEFAULT_IDLE_RESET_SECONDS);
     cfg->sound_enabled = read_bool_safe(kf, "sound_enabled", false);
+    if (g_key_file_has_key(kf, BLINK_CONFIG_GROUP, "sound_path", NULL)) {
+        GError *str_err = NULL;
+        char *sound_path =
+            g_key_file_get_string(kf, BLINK_CONFIG_GROUP, "sound_path", &str_err);
+        if (str_err != NULL) {
+            g_warning("blink: invalid string for 'sound_path': %s; using default",
+                      str_err->message);
+            g_error_free(str_err);
+        } else if (sound_path != NULL) {
+            if (strlen(sound_path) >= sizeof(cfg->sound_path)) {
+                g_warning("blink: 'sound_path' exceeds max length; using default");
+            } else {
+                g_strlcpy(cfg->sound_path, sound_path, sizeof(cfg->sound_path));
+            }
+            g_free(sound_path);
+        }
+    }
     cfg->strict_mode = read_bool_safe(kf, "strict_mode", false);
     cfg->stretch_reminder_enabled =
         read_bool_safe(kf, "stretch_reminder_enabled", false);
@@ -245,6 +265,10 @@ bool blink_config_save(const BlinkConfig *cfg, const char *path) {
                          clean.idle_reset_seconds);
     g_key_file_set_boolean(kf, BLINK_CONFIG_GROUP, "sound_enabled",
                            clean.sound_enabled);
+    if (clean.sound_path[0] != '\0') {
+        g_key_file_set_string(kf, BLINK_CONFIG_GROUP, "sound_path",
+                              clean.sound_path);
+    }
     g_key_file_set_boolean(kf, BLINK_CONFIG_GROUP, "strict_mode",
                            clean.strict_mode);
     g_key_file_set_boolean(kf, BLINK_CONFIG_GROUP, "stretch_reminder_enabled",

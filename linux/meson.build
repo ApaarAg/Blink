@@ -99,6 +99,14 @@ test_display_backend = executable(
 )
 test('display_backend', test_display_backend)
 
+test_sound = executable(
+  'test_sound',
+  files('tests/test_sound.c', 'src/sound.c'),
+  include_directories: include_directories('src'),
+  dependencies: [glib_dep, gtk_dep, canberra_dep],
+)
+test('sound', test_sound)
+
 gnome = import('gnome')
 
 blink_resources = gnome.compile_resources(
@@ -111,7 +119,7 @@ executable(
   'blink',
   files('src/main.c', 'src/activity.c',
   'src/display_backend.c', 'src/overlay.c', 'src/settings.c',
-        'src/stats_window.c', 'src/tray.c'),
+        'src/sound.c', 'src/stats_window.c', 'src/tray.c'),
   blink_resources,
   link_with: [blink_timer_lib, blink_cli_remote_lib, blink_config_lib, blink_stats_lib],
   dependencies: [

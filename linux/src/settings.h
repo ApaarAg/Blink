@@ -7,6 +7,7 @@ typedef struct BlinkSettings BlinkSettings;
 
 typedef struct {
     void (*on_save)(const BlinkConfig *config, void *user_data);
+    void (*on_test_sound)(const char *sound_path, void *user_data);
     void *user_data;
 } BlinkSettingsCallbacks;
 

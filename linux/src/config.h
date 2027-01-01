@@ -13,6 +13,7 @@
 #define BLINK_CONFIG_MAX_SNOOZE_SECONDS 7200
 #define BLINK_CONFIG_MIN_IDLE_SECONDS 1
 #define BLINK_CONFIG_MAX_IDLE_SECONDS 86400
+#define BLINK_CONFIG_MAX_SOUND_PATH 4096
 
 #define BLINK_BREAK_NOTE_MAX_CHARS 120
 #define BLINK_BREAK_NOTE_CAPACITY (BLINK_BREAK_NOTE_MAX_CHARS * 4 + 1)
@@ -24,6 +25,7 @@ typedef struct {
     int64_t idle_pause_seconds;
     int64_t idle_reset_seconds;
     bool sound_enabled;
+    char sound_path[BLINK_CONFIG_MAX_SOUND_PATH];
     bool strict_mode;
     bool stretch_reminder_enabled;
     bool rotating_prompts;

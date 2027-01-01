@@ -4,12 +4,12 @@
 #include "display_backend.h"
 #include "overlay.h"
 #include "settings.h"
+#include "sound.h"
 #include "stats.h"
 #include "stats_window.h"
 #include "timer.h"
 #include "tray.h"
 
-#include <canberra.h>
 #include <gio/gio.h>
 #include <glib-unix.h>
 #include <gtk/gtk.h>
@@ -28,7 +28,7 @@ typedef struct {
     BlinkSettings *settings;
     BlinkStatsWindow *stats_window;
     BlinkTray *tray;
-    ca_context *sound_ctx;
+    BlinkSound *sound;
     GCancellable *dbus_cancellable;
     GDBusConnection *system_bus;
     GDBusConnection *session_bus;
@@ -101,9 +101,16 @@ static void send_warning_notification(BlinkApp *app, int64_t remaining_s) {
 }
 
 static void destroy_sound_ctx(BlinkApp *app) {
-    if (app->sound_ctx != NULL) {
-        ca_context_destroy(app->sound_ctx);
-        app->sound_ctx = NULL;
+    blink_sound_free(app->sound);
+    app->sound = NULL;
+}
+
+static void play_sound_path(BlinkApp *app, const char *sound_path) {
+    if (app->sound == NULL) {
+        app->sound = blink_sound_new();
+    }
+    if (app->sound != NULL) {
+        (void)blink_sound_play(app->sound, sound_path);
     }
 }
 
@@ -111,36 +118,7 @@ static void play_break_sound(BlinkApp *app) {
     if (!app->config.sound_enabled) {
         return;
     }
-
-    if (app->sound_ctx == NULL) {
-        if (ca_context_create(&app->sound_ctx) == CA_SUCCESS) {
-            (void)ca_context_change_props(app->sound_ctx,
-                                          CA_PROP_APPLICATION_NAME, "Blink",
-                                          NULL);
-        } else {
-            app->sound_ctx = NULL;
-        }
-    }
-
-    if (app->sound_ctx != NULL) {
-        int rc = ca_context_play(app->sound_ctx, 0, CA_PROP_EVENT_ID,
-                                 "complete", CA_PROP_EVENT_DESCRIPTION,
-                                 "Eye break started", NULL);
-        if (rc == CA_SUCCESS) {
-            return;
-        }
-        rc = ca_context_play(app->sound_ctx, 0, CA_PROP_EVENT_ID, "bell",
-                             CA_PROP_EVENT_DESCRIPTION, "Eye break started",
-                             NULL);
-        if (rc == CA_SUCCESS) {
-            return;
-        }
-    }
-
-    GdkDisplay *display = gdk_display_get_default();
-    if (display != NULL) {
-        gdk_display_beep(display);
-    }
+    play_sound_path(app, app->config.sound_path);
 }
 
 static void save_stats_now(BlinkApp *app, int64_t now_ms) {
@@ -356,6 +334,11 @@ static void on_tray_stats(void *user_data) {
 static void on_tray_settings(void *user_data) {
     BlinkApp *app = user_data;
     blink_settings_show(app->settings, &app->config);
+}
+
+static void on_settings_test_sound(const char *sound_path, void *user_data) {
+    BlinkApp *app = user_data;
+    play_sound_path(app, sound_path);
 }
 
 static void on_settings_save(const BlinkConfig *config, void *user_data) {
@@ -768,6 +751,7 @@ static void on_activate(GApplication *gapp, gpointer user_data) {
 
     const BlinkSettingsCallbacks settings_cbs = {
         .on_save = on_settings_save,
+        .on_test_sound = on_settings_test_sound,
         .user_data = app,
     };
     app->settings = blink_settings_new(&settings_cbs);
