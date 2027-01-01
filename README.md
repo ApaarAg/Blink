@@ -39,7 +39,7 @@
 | Pre-break warning | Settings | Stats |
 | :---: | :---: | :---: |
 | <img src="linux/docs/screenshots/pre-break-warning.png" alt="Blink pre-break warning toast" /> | <img src="linux/docs/screenshots/settings.png" alt="Blink Settings window" width="260" /> | <img src="linux/docs/screenshots/stats.png" alt="Blink Stats window" width="290" /> |
-| *10 s non-focus-stealing toast* | *Durations, sound, strict mode &amp; autostart* | *Daily &amp; 7-day breakdown* |
+| *10 s non-focus-stealing toast* | *Durations, sound, strict mode &amp; autostart* | *Daily, 7-day &amp; 30-day breakdown* |
 
 ---
 
