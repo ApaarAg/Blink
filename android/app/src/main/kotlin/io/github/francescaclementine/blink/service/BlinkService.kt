@@ -31,6 +31,7 @@ import io.github.francescaclementine.blink.core.BlinkPhase
 import io.github.francescaclementine.blink.core.BlinkRuntime
 import io.github.francescaclementine.blink.core.BlinkStatsModel
 import io.github.francescaclementine.blink.core.BlinkStatsStore
+import io.github.francescaclementine.blink.widget.BlinkWidgetUpdater
 import io.github.francescaclementine.blink.core.BlinkTimer
 import io.github.francescaclementine.blink.core.BreakMode
 import java.time.LocalDate
@@ -140,6 +141,7 @@ class BlinkService : Service() {
                 timer.stop()
                 statsStore.save(stats)
                 BlinkRuntime.publish(timer, config, stats, now)
+                runCatching { BlinkWidgetUpdater.updateAll(this) }
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
@@ -345,6 +347,7 @@ class BlinkService : Service() {
 
     private fun publishAndNotify(now: Long) {
         BlinkRuntime.publish(timer, config, stats, now, currentBreakPrompt)
+        runCatching { BlinkWidgetUpdater.updateAll(this) }
         if (timer.phase != BlinkPhase.STOPPED) {
             runCatching { nm.notify(NOTIF_STATUS_ID, buildStatusNotification(now)) }
         }
