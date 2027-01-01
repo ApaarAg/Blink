@@ -902,16 +902,16 @@ void blink_overlay_set_break_note(BlinkOverlay *overlay, const char *note) {
     }
 }
 
-void blink_overlay_set_cue_text(BlinkOverlay *overlay, const char *cue_text) {
+void blink_overlay_set_restorative(BlinkOverlay *overlay, bool restorative) {
     if (overlay == NULL) {
         return;
     }
+    overlay->restorative = restorative;
+}
 
-    void blink_overlay_set_restorative(BlinkOverlay *overlay, bool restorative) {
-        if (overlay == NULL) {
-            return;
-        }
-        overlay->restorative = restorative;
+void blink_overlay_set_cue_text(BlinkOverlay *overlay, const char *cue_text) {
+    if (overlay == NULL) {
+        return;
     }
 
     const char *text = (cue_text != NULL && cue_text[0] != '\0')
