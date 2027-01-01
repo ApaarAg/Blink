@@ -42,6 +42,23 @@ Every eligible PR must have the exact lowercase labels added **before** it is me
 
 ---
 
+## Social Winter of Code (SWoC) 2027
+
+Blink is also participating in **Social Winter of Code (SWoC) 2027** (`https://swoc.in`) as a **General / Open Source** project.
+
+Every eligible SWoC PR must have the exact labels added **before** it is merged:
+
+| Label | Meaning | Points |
+| :--- | :--- | :---: |
+| `SWoC27` | Marks the PR as part of SWoC 2027 | — |
+| `Easy` | Small or beginner-friendly fix/doc/test | +20 |
+| `Medium` | Moderate feature or refactor | +30 |
+| `Hard` | Large or complex feature | +40 |
+
+> **WOCS vs. SWoC:** These are two separate programs — please mention which one you are participating in so we apply the right labels (`wocs` + `level X` **or** `SWoC27` + `Easy`/`Medium`/`Hard`) before merging.
+
+---
+
 ## Local Setup & Testing
 
 ### Linux (`linux/`)
