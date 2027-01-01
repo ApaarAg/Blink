@@ -13,6 +13,13 @@ struct BlinkTray {
     GtkWidget *status_item;
     GtkWidget *pause_item;
     GtkWidget *break_now_item;
+    GtkWidget *focus_pomodoro_item;
+    GtkWidget *focus_deep_work_item;
+    GtkWidget *focus_custom_item;
+    GtkWidget *focus_pause_item;
+    GtkWidget *focus_stop_item;
+    GtkWidget *pause_30m_item;
+    GtkWidget *pause_1h_item;
     GtkWidget *water_toggle_item;
     GtkWidget *water_add_item;
     BlinkTrayCallbacks callbacks;
@@ -21,6 +28,7 @@ struct BlinkTray {
     bool last_paused;
     bool last_in_break;
     bool has_state;
+    BlinkFocusState focus_state;
 };
 
 static const char *choose_icon_name(void) {
@@ -77,6 +85,82 @@ static void on_break_now_activate(GtkMenuItem *item, gpointer user_data) {
     BlinkTray *tray = user_data;
     if (tray->callbacks.on_break_now != NULL) {
         tray->callbacks.on_break_now(tray->callbacks.user_data);
+    }
+}
+
+static void start_focus(BlinkTray *tray, int64_t work_seconds,
+                        int64_t break_seconds) {
+    if (tray->callbacks.on_focus_start != NULL) {
+        tray->callbacks.on_focus_start(work_seconds, break_seconds,
+                                       tray->callbacks.user_data);
+    }
+}
+
+static void on_focus_pomodoro_activate(GtkMenuItem *item, gpointer user_data) {
+    (void)item;
+    start_focus(user_data, BLINK_FOCUS_POMODORO_WORK_SECONDS,
+                BLINK_FOCUS_POMODORO_BREAK_SECONDS);
+}
+
+static void on_focus_deep_work_activate(GtkMenuItem *item, gpointer user_data) {
+    (void)item;
+    start_focus(user_data, BLINK_FOCUS_DEEP_WORK_SECONDS,
+                BLINK_FOCUS_DEEP_WORK_BREAK_SECONDS);
+}
+
+static void on_focus_custom_activate(GtkMenuItem *item, gpointer user_data) {
+    (void)item;
+    BlinkTray *tray = user_data;
+    GtkWidget *dialog = gtk_dialog_new_with_buttons(
+        "Custom focus session", NULL, GTK_DIALOG_MODAL, "Cancel",
+        GTK_RESPONSE_CANCEL, "Start", GTK_RESPONSE_ACCEPT, NULL);
+    GtkWidget *content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
+    GtkWidget *grid = gtk_grid_new();
+    gtk_grid_set_row_spacing(GTK_GRID(grid), 8);
+    gtk_grid_set_column_spacing(GTK_GRID(grid), 12);
+    gtk_container_set_border_width(GTK_CONTAINER(grid), 12);
+
+    GtkWidget *work_label = gtk_label_new("Focus duration (minutes)");
+    GtkWidget *break_label = gtk_label_new("Restorative break (minutes)");
+    GtkWidget *work_spin = gtk_spin_button_new_with_range(1, 480, 1);
+    GtkWidget *break_spin = gtk_spin_button_new_with_range(1, 60, 1);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(work_spin), 25);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(break_spin), 5);
+    gtk_grid_attach(GTK_GRID(grid), work_label, 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), work_spin, 1, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), break_label, 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), break_spin, 1, 1, 1, 1);
+    gtk_container_add(GTK_CONTAINER(content), grid);
+    gtk_widget_show_all(dialog);
+
+    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+        start_focus(tray,
+                    (int64_t)gtk_spin_button_get_value_as_int(
+                        GTK_SPIN_BUTTON(work_spin)) * 60,
+                    (int64_t)gtk_spin_button_get_value_as_int(
+                        GTK_SPIN_BUTTON(break_spin)) * 60);
+    }
+    gtk_widget_destroy(dialog);
+}
+
+static void on_focus_pause_activate(GtkMenuItem *item, gpointer user_data) {
+    (void)item;
+    BlinkTray *tray = user_data;
+    if (tray->focus_state == BLINK_FOCUS_RUNNING) {
+        if (tray->callbacks.on_focus_pause != NULL) {
+            tray->callbacks.on_focus_pause(tray->callbacks.user_data);
+        }
+    } else if (tray->focus_state == BLINK_FOCUS_PAUSED &&
+               tray->callbacks.on_focus_resume != NULL) {
+        tray->callbacks.on_focus_resume(tray->callbacks.user_data);
+    }
+}
+
+static void on_focus_stop_activate(GtkMenuItem *item, gpointer user_data) {
+    (void)item;
+    BlinkTray *tray = user_data;
+    if (tray->callbacks.on_focus_stop != NULL) {
+        tray->callbacks.on_focus_stop(tray->callbacks.user_data);
     }
 }
 
@@ -156,20 +240,48 @@ BlinkTray *blink_tray_new(const BlinkTrayCallbacks *callbacks) {
                      G_CALLBACK(on_pause_activate), tray);
     gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), tray->pause_item);
 
-    GtkWidget *pause_30m_item = gtk_menu_item_new_with_label("Pause for 30 min");
-    g_signal_connect(pause_30m_item, "activate",
+    tray->pause_30m_item = gtk_menu_item_new_with_label("Pause for 30 min");
+    g_signal_connect(tray->pause_30m_item, "activate",
                      G_CALLBACK(on_pause_30m_activate), tray);
-    gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), pause_30m_item);
+    gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), tray->pause_30m_item);
 
-    GtkWidget *pause_1h_item = gtk_menu_item_new_with_label("Pause for 1 hour");
-    g_signal_connect(pause_1h_item, "activate",
+    tray->pause_1h_item = gtk_menu_item_new_with_label("Pause for 1 hour");
+    g_signal_connect(tray->pause_1h_item, "activate",
                      G_CALLBACK(on_pause_1h_activate), tray);
-    gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), pause_1h_item);
+    gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), tray->pause_1h_item);
 
     tray->break_now_item = gtk_menu_item_new_with_label("Break now");
     g_signal_connect(tray->break_now_item, "activate",
                      G_CALLBACK(on_break_now_activate), tray);
     gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), tray->break_now_item);
+
+    GtkWidget *focus_item = gtk_menu_item_new_with_label("Focus session");
+    GtkWidget *focus_menu = gtk_menu_new();
+    tray->focus_pomodoro_item = gtk_menu_item_new_with_label("Pomodoro (25/5)");
+    tray->focus_deep_work_item = gtk_menu_item_new_with_label("Deep work (50/10)");
+    tray->focus_custom_item =
+        gtk_menu_item_new_with_label("Custom session\xe2\x80\xa6");
+    tray->focus_pause_item = gtk_menu_item_new_with_label("Pause focus");
+    tray->focus_stop_item = gtk_menu_item_new_with_label("Stop focus");
+    g_signal_connect(tray->focus_pomodoro_item, "activate",
+                     G_CALLBACK(on_focus_pomodoro_activate), tray);
+    g_signal_connect(tray->focus_deep_work_item, "activate",
+                     G_CALLBACK(on_focus_deep_work_activate), tray);
+    g_signal_connect(tray->focus_custom_item, "activate",
+                     G_CALLBACK(on_focus_custom_activate), tray);
+    g_signal_connect(tray->focus_pause_item, "activate",
+                     G_CALLBACK(on_focus_pause_activate), tray);
+    g_signal_connect(tray->focus_stop_item, "activate",
+                     G_CALLBACK(on_focus_stop_activate), tray);
+    gtk_menu_shell_append(GTK_MENU_SHELL(focus_menu), tray->focus_pomodoro_item);
+    gtk_menu_shell_append(GTK_MENU_SHELL(focus_menu), tray->focus_deep_work_item);
+    gtk_menu_shell_append(GTK_MENU_SHELL(focus_menu), tray->focus_custom_item);
+    gtk_menu_shell_append(GTK_MENU_SHELL(focus_menu),
+                          gtk_separator_menu_item_new());
+    gtk_menu_shell_append(GTK_MENU_SHELL(focus_menu), tray->focus_pause_item);
+    gtk_menu_shell_append(GTK_MENU_SHELL(focus_menu), tray->focus_stop_item);
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(focus_item), focus_menu);
+    gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), focus_item);
 
     gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu),
                           gtk_separator_menu_item_new());
@@ -312,6 +424,63 @@ void blink_tray_update(BlinkTray *tray,
     }
 
     tray->has_state = true;
+}
+
+void blink_tray_update_focus(BlinkTray *tray,
+                             BlinkFocusState focus_state,
+                             int64_t focus_remaining_seconds,
+                             bool focus_rest_active,
+                             bool can_start_focus) {
+    if (tray == NULL || tray->indicator == NULL) {
+        return;
+    }
+
+    bool focus_active = focus_state != BLINK_FOCUS_STOPPED;
+    bool restricted = focus_active || focus_rest_active;
+    gtk_widget_set_sensitive(tray->focus_pomodoro_item, can_start_focus);
+    gtk_widget_set_sensitive(tray->focus_deep_work_item, can_start_focus);
+    gtk_widget_set_sensitive(tray->focus_custom_item, can_start_focus);
+    gtk_widget_set_sensitive(tray->focus_pause_item, focus_active);
+    gtk_widget_set_sensitive(tray->focus_stop_item, focus_active);
+    gtk_widget_set_sensitive(tray->pause_item, !restricted);
+    gtk_widget_set_sensitive(tray->pause_30m_item, !restricted);
+    gtk_widget_set_sensitive(tray->pause_1h_item, !restricted);
+    gtk_widget_set_sensitive(tray->break_now_item,
+                             !restricted && !tray->last_in_break);
+    gtk_menu_item_set_label(GTK_MENU_ITEM(tray->pause_item),
+                            restricted ? "Focus active"
+                                       : (tray->last_paused ? "Resume"
+                                                            : "Pause"));
+
+    char remaining[24];
+    format_tray_remaining(focus_remaining_seconds, remaining,
+                          sizeof(remaining));
+    char label[32];
+    char status[64];
+    if (focus_state == BLINK_FOCUS_RUNNING) {
+        snprintf(label, sizeof(label), "%s", remaining);
+        snprintf(status, sizeof(status), "Focus session \xe2\x80\x94 %s remaining",
+                 remaining);
+    } else if (focus_state == BLINK_FOCUS_PAUSED) {
+        snprintf(label, sizeof(label), "Focus paused");
+        snprintf(status, sizeof(status), "Focus session paused \xe2\x80\x94 %s left",
+                 remaining);
+    } else if (focus_rest_active) {
+        snprintf(label, sizeof(label), "%s", remaining);
+        snprintf(status, sizeof(status), "Restorative break \xe2\x80\x94 %s remaining",
+                 remaining);
+    } else {
+        tray->focus_state = focus_state;
+        return;
+    }
+
+    app_indicator_set_label(tray->indicator, label, "88:88");
+    gtk_menu_item_set_label(GTK_MENU_ITEM(tray->status_item), status);
+    gtk_menu_item_set_label(GTK_MENU_ITEM(tray->focus_pause_item),
+                            focus_state == BLINK_FOCUS_PAUSED
+                                ? "Resume focus"
+                                : "Pause focus");
+    tray->focus_state = focus_state;
 }
 
 void blink_tray_free(BlinkTray *tray) {

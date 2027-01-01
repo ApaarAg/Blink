@@ -62,6 +62,7 @@ typedef struct {
     int64_t phase_started_ms;
     int64_t remaining_ms;
     int64_t last_now_ms;
+    int64_t break_duration_override_ms;
     int64_t last_boot_ms;
     int64_t last_boot_mono_ms;
     bool has_boot_baseline;
@@ -119,6 +120,9 @@ BlinkTimerEvent blink_timer_set_locked(BlinkTimer *timer,
 BlinkTimerEvent blink_timer_skip(BlinkTimer *timer, int64_t now_ms);
 BlinkTimerEvent blink_timer_snooze(BlinkTimer *timer, int64_t now_ms);
 BlinkTimerEvent blink_timer_break_now(BlinkTimer *timer, int64_t now_ms);
+BlinkTimerEvent blink_timer_break_for(BlinkTimer *timer,
+                                      int64_t duration_ms,
+                                      int64_t now_ms);
 BlinkTimerEvent blink_timer_pause(BlinkTimer *timer, int64_t now_ms);
 BlinkTimerEvent blink_timer_pause_for(BlinkTimer *timer,
                                       int64_t duration_ms,
