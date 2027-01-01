@@ -150,7 +150,7 @@ executable(
         'src/sound.c', 'src/stats_window.c', 'src/tray.c', 'src/hydration.c',
         'src/hydration_store.c'),
   blink_resources,
-  link_with: [blink_timer_lib, blink_cli_remote_lib, blink_config_lib, blink_stats_lib],
+  link_with: [blink_timer_lib, blink_focus_session_lib, blink_cli_remote_lib, blink_config_lib, blink_stats_lib],
   dependencies: [
     glib_dep,
     gio_dep,
