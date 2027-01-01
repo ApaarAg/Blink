@@ -32,6 +32,12 @@ blink_timer_lib = static_library(
   include_directories: include_directories('src'),
 )
 
+blink_cli_remote_lib = static_library(
+  'blink_cli_remote',
+  files('src/cli_remote.c'),
+  include_directories: include_directories('src'),
+)
+
 blink_config_lib = static_library(
   'blink_config',
   files('src/config.c'),
@@ -72,6 +78,14 @@ test_stats = executable(
 )
 test('stats', test_stats)
 
+test_cli_remote = executable(
+  'test_cli_remote',
+  files('tests/test_cli_remote.c'),
+  include_directories: include_directories('src'),
+  link_with: blink_cli_remote_lib,
+)
+test('cli_remote', test_cli_remote)
+
 test_display_backend = executable(
   'test_display_backend',
   files('tests/test_display_backend.c', 'src/display_backend.c'),
@@ -95,7 +109,7 @@ executable(
   'src/display_backend.c', 'src/overlay.c', 'src/settings.c',
         'src/stats_window.c', 'src/tray.c'),
   blink_resources,
-  link_with: [blink_timer_lib, blink_config_lib, blink_stats_lib],
+  link_with: [blink_timer_lib, blink_cli_remote_lib, blink_config_lib, blink_stats_lib],
   dependencies: [
     glib_dep,
     gio_dep,

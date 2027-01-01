@@ -35,6 +35,20 @@ sudo meson install -C build
 
 See the root [README.md](../README.md) for prebuilt downloads (`.pkg.tar.zst`, `.AppImage`, `.flatpak`, `.snap`, `.tar.gz`), CLI flags, and benchmarks.
 
+## Remote control from the terminal
+
+While Blink is running, these commands control the running instance through the existing single-instance mechanism, so they work well from XFCE keyboard shortcuts and scripts:
+
+```bash
+blink --status        # print state and remaining time, e.g. work 14:32
+blink --pause         # pause until resumed
+blink --pause 30      # pause for 30 minutes
+blink --resume        # resume the timer
+blink --break-now     # start a break immediately
+```
+
+When no instance is running, the command exits with a helpful message instead of starting a new copy.
+
 ## Wayland
 
 Wayland sessions use optional layer shell support when the compositor provides it, with a regular fullscreen fallback otherwise. See [WAYLAND.md](WAYLAND.md) for compositor behavior, build options, known limits, and manual testing.

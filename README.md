@@ -141,6 +141,18 @@ Launch **Blink** from your application menu or run `blink` (single-instance). En
 | `--idle-pause-seconds=SEC` | `120` | Idle time to auto-pause |
 | `--idle-reset-seconds=SEC` | `300` | Idle time to reset cycle |
 
+While Blink is running, a second `blink` command can control it from the terminal, which also works from keyboard shortcuts and scripts:
+
+```bash
+blink --status        # print state and remaining time, e.g. work 14:32
+blink --pause         # pause until resumed
+blink --pause 30      # pause for 30 minutes
+blink --resume        # resume the timer
+blink --break-now     # start a break immediately
+```
+
+These commands talk to the running instance through the existing single-instance mechanism and exit with a helpful message when no instance is running.
+
 Local files: `~/.config/blink/config.ini` (`GKeyFile`) and `~/.local/share/blink/stats.csv`.
 
 ### Android
