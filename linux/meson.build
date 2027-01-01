@@ -82,6 +82,20 @@ test_stats = executable(
 )
 test('stats', test_stats)
 
+test_hydration = executable(
+  'test_hydration',
+  files('tests/test_hydration.c', 'src/hydration.c'),
+  include_directories: include_directories('src'),
+)
+test('hydration', test_hydration)
+
+test_hydration_store = executable(
+  'test_hydration_store',
+  files('tests/test_hydration_store.c', 'src/hydration_store.c', 'src/hydration.c'),
+  include_directories: include_directories('src'),
+  dependencies: [glib_dep],
+)
+test('hydration_store', test_hydration_store)
 test_cli_remote = executable(
   'test_cli_remote',
   files('tests/test_cli_remote.c'),
@@ -119,7 +133,8 @@ executable(
   'blink',
   files('src/main.c', 'src/activity.c',
   'src/display_backend.c', 'src/overlay.c', 'src/settings.c',
-        'src/sound.c', 'src/stats_window.c', 'src/tray.c'),
+        'src/sound.c', 'src/stats_window.c', 'src/tray.c', 'src/hydration.c',
+        'src/hydration_store.c'),
   blink_resources,
   link_with: [blink_timer_lib, blink_cli_remote_lib, blink_config_lib, blink_stats_lib],
   dependencies: [

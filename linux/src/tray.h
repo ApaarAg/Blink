@@ -3,6 +3,7 @@
 
 #include "timer.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef struct BlinkTray BlinkTray;
@@ -14,6 +15,8 @@ typedef struct {
     void (*on_stats)(void *user_data);
     void (*on_settings)(void *user_data);
     void (*on_quit)(void *user_data);
+    void (*on_water_toggle)(bool enabled, void *user_data);
+    void (*on_water_add)(void *user_data);
     void *user_data;
 } BlinkTrayCallbacks;
 
@@ -24,6 +27,8 @@ void blink_tray_update(BlinkTray *tray,
                        bool break_deferred,
                        int64_t remaining_seconds,
                        int64_t pause_remaining_seconds);
+void blink_tray_set_water(BlinkTray *tray, bool enabled,
+                          int total_ml, int goal_ml);
 void blink_tray_free(BlinkTray *tray);
 
 #endif /* BLINK_TRAY_H */

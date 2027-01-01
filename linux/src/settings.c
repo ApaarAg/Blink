@@ -5,6 +5,7 @@
 #include <gtk/gtk.h>
 #include <pango/pango.h>
 #include <stdlib.h>
+#include "hydration.h"
 #include <string.h>
 
 struct BlinkSettings {
@@ -12,6 +13,7 @@ struct BlinkSettings {
     GtkWidget *work_spin;
     GtkWidget *break_spin;
     GtkWidget *snooze_spin;
+    GtkWidget *water_spin;
     GtkWidget *sound_switch;
     GtkWidget *sound_file_btn;
     GtkWidget *sound_clear_btn;
@@ -22,6 +24,7 @@ struct BlinkSettings {
     GtkWidget *break_note_entry;
     BlinkConfig draft;
     BlinkSettingsCallbacks callbacks;
+    int water_goal_ml;
 };
 
 static double clamp_double(double val, double min_val, double max_val) {
@@ -225,6 +228,14 @@ static void on_save_clicked(GtkButton *button, gpointer user_data) {
     gtk_spin_button_update(GTK_SPIN_BUTTON(settings->work_spin));
     gtk_spin_button_update(GTK_SPIN_BUTTON(settings->break_spin));
     gtk_spin_button_update(GTK_SPIN_BUTTON(settings->snooze_spin));
+    gtk_spin_button_update(GTK_SPIN_BUTTON(settings->water_spin));
+
+    if (settings->callbacks.on_water_goal != NULL) {
+        settings->callbacks.on_water_goal(
+            gtk_spin_button_get_value_as_int(
+                GTK_SPIN_BUTTON(settings->water_spin)),
+            settings->callbacks.user_data);
+    }
 
     BlinkConfig saved = settings->draft;
     saved.work_seconds =
@@ -271,6 +282,12 @@ BlinkSettings *blink_settings_new(const BlinkSettingsCallbacks *callbacks) {
     }
     blink_config_set_defaults(&settings->draft);
     return settings;
+}
+
+void blink_settings_set_water_goal(BlinkSettings *settings, int goal_ml) {
+    if (settings != NULL) {
+        settings->water_goal_ml = goal_ml;
+    }
 }
 
 void blink_settings_show(BlinkSettings *settings, const BlinkConfig *current) {
@@ -343,6 +360,10 @@ void blink_settings_show(BlinkSettings *settings, const BlinkConfig *current) {
     settings->snooze_spin =
         add_spin_row(GTK_GRID(durations_grid), 2, "Snooze duration (minutes)",
                      1, 60, 1, snooze_mins);
+    settings->water_spin =
+        add_spin_row(GTK_GRID(durations_grid), 4, "Daily water goal (ml)",
+                     HYDRATION_MIN_GOAL_ML, HYDRATION_MAX_GOAL_ML,
+                     HYDRATION_GLASS_ML, settings->water_goal_ml);
 
     GtkWidget *presets = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     const char *names[] = {[GENTLE] = "Gentle", [BALANCED] = "Balanced", [FOCUS] = "Focus"};

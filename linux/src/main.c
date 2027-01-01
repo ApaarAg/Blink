@@ -2,6 +2,7 @@
 #include "cli_remote.h"
 #include "config.h"
 #include "display_backend.h"
+#include "hydration_store.h"
 #include "overlay.h"
 #include "settings.h"
 #include "sound.h"
@@ -28,6 +29,8 @@ typedef struct {
     BlinkSettings *settings;
     BlinkStatsWindow *stats_window;
     BlinkTray *tray;
+    Hydration water;
+    HydrationReminder water_reminder;
     BlinkSound *sound;
     GCancellable *dbus_cancellable;
     GDBusConnection *system_bus;
@@ -84,7 +87,10 @@ static double compute_progress(const BlinkTimer *timer, int64_t now_ms) {
 
 static void schedule_timer(BlinkApp *app);
 
+static void refresh_water(BlinkApp *app);
+
 static void update_tray(BlinkApp *app, int64_t now_ms) {
+    refresh_water(app);
     blink_tray_update(app->tray, blink_timer_state(&app->timer),
                       blink_timer_pause_reasons(&app->timer),
                       blink_timer_is_break_deferred(&app->timer),
@@ -193,6 +199,23 @@ static void send_stretch_notification(BlinkApp *app) {
         app->dbus_cancellable, on_stretch_notify_done, app);
 }
 
+static void send_water_notification(BlinkApp *app) {
+    if (app->session_bus == NULL) {
+        return;
+    }
+
+    g_dbus_connection_call(
+        app->session_bus, "org.freedesktop.Notifications",
+        "/org/freedesktop/Notifications", "org.freedesktop.Notifications",
+        "Notify",
+        g_variant_new("(susssasa{sv}i)", "Blink", (guint32)0,
+                      "xsi-eye-symbolic", "Time for some water",
+                      "Log a glass from the Blink tray menu.",
+                      NULL, NULL, 10000),
+        NULL, G_DBUS_CALL_FLAGS_NONE, 1000,
+        app->dbus_cancellable, NULL, NULL);
+}
+
 static void account_active_time(BlinkApp *app, int64_t now_ms) {
     rollover_stats_if_needed(app, now_ms);
 
@@ -204,6 +227,9 @@ static void account_active_time(BlinkApp *app, int64_t now_ms) {
             app->stats_dirty = true;
             if (blink_timer_consume_stretch_reminder(&app->timer, delta_ms)) {
                 send_stretch_notification(app);
+            }
+            if (hydration_reminder_tick(&app->water_reminder, &app->water, delta_ms)) {
+                send_water_notification(app);
             }
         }
     }
@@ -331,9 +357,58 @@ static void on_tray_stats(void *user_data) {
     blink_stats_window_show(app->stats_window, &app->stats);
 }
 
+static int today_key(void) {
+    GDateTime *now = g_date_time_new_now_local();
+    int key = g_date_time_get_year(now) * 10000 +
+              g_date_time_get_month(now) * 100 +
+              g_date_time_get_day_of_month(now);
+    g_date_time_unref(now);
+    return key;
+}
+
+static void save_water(BlinkApp *app) {
+    char *path = hydration_default_path();
+    if (!hydration_save(&app->water, path)) {
+        g_warning("blink: failed to save %s", path);
+    }
+    g_free(path);
+}
+
+static void refresh_water(BlinkApp *app) {
+    hydration_roll_over(&app->water, today_key());
+    blink_tray_set_water(app->tray, app->water.enabled,
+                         app->water.total_ml, app->water.goal_ml);
+}
+
+static void on_tray_water_toggle(bool enabled, void *user_data) {
+    BlinkApp *app = user_data;
+    if (app->water.enabled == enabled) {
+        return;
+    }
+    app->water.enabled = enabled;
+    refresh_water(app);
+    save_water(app);
+}
+
+static void on_tray_water_add(void *user_data) {
+    BlinkApp *app = user_data;
+    hydration_roll_over(&app->water, today_key());
+    hydration_add(&app->water, HYDRATION_GLASS_ML);
+    refresh_water(app);
+    save_water(app);
+}
+
+static void on_settings_water_goal(int goal_ml, void *user_data) {
+    BlinkApp *app = user_data;
+    hydration_set_goal(&app->water, goal_ml);
+    refresh_water(app);
+    save_water(app);
+}
+
 static void on_tray_settings(void *user_data) {
     BlinkApp *app = user_data;
     blink_settings_show(app->settings, &app->config);
+    blink_settings_set_water_goal(app->settings, app->water.goal_ml);
 }
 
 static void on_settings_test_sound(const char *sound_path, void *user_data) {
@@ -751,6 +826,7 @@ static void on_activate(GApplication *gapp, gpointer user_data) {
 
     const BlinkSettingsCallbacks settings_cbs = {
         .on_save = on_settings_save,
+        .on_water_goal = on_settings_water_goal,
         .on_test_sound = on_settings_test_sound,
         .user_data = app,
     };
@@ -785,6 +861,8 @@ static void on_activate(GApplication *gapp, gpointer user_data) {
         .on_stats = on_tray_stats,
         .on_settings = on_tray_settings,
         .on_quit = on_tray_quit,
+        .on_water_toggle = on_tray_water_toggle,
+        .on_water_add = on_tray_water_add,
         .user_data = app,
     };
     app->tray = blink_tray_new(&tray_cbs);
@@ -801,6 +879,11 @@ static void on_activate(GApplication *gapp, gpointer user_data) {
         g_application_quit(gapp);
         return;
     }
+
+    char *water_path = hydration_default_path();
+    hydration_load(&app->water, water_path, today_key());
+    g_free(water_path);
+    refresh_water(app);
 
     app->initialized = true;
     g_application_hold(gapp);

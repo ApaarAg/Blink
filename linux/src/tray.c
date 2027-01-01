@@ -13,6 +13,8 @@ struct BlinkTray {
     GtkWidget *status_item;
     GtkWidget *pause_item;
     GtkWidget *break_now_item;
+    GtkWidget *water_toggle_item;
+    GtkWidget *water_add_item;
     BlinkTrayCallbacks callbacks;
     char last_label[32];
     char last_status[64];
@@ -102,6 +104,22 @@ static void on_quit_activate(GtkMenuItem *item, gpointer user_data) {
     }
 }
 
+static void on_water_toggled(GtkCheckMenuItem *item, gpointer user_data) {
+    BlinkTray *tray = user_data;
+    if (tray->callbacks.on_water_toggle != NULL) {
+        tray->callbacks.on_water_toggle(gtk_check_menu_item_get_active(item),
+                                        tray->callbacks.user_data);
+    }
+}
+
+static void on_water_add_activate(GtkMenuItem *item, gpointer user_data) {
+    (void)item;
+    BlinkTray *tray = user_data;
+    if (tray->callbacks.on_water_add != NULL) {
+        tray->callbacks.on_water_add(tray->callbacks.user_data);
+    }
+}
+
 BlinkTray *blink_tray_new(const BlinkTrayCallbacks *callbacks) {
     BlinkTray *tray = calloc(1, sizeof(*tray));
     if (tray == NULL) {
@@ -152,6 +170,19 @@ BlinkTray *blink_tray_new(const BlinkTrayCallbacks *callbacks) {
     g_signal_connect(tray->break_now_item, "activate",
                      G_CALLBACK(on_break_now_activate), tray);
     gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), tray->break_now_item);
+
+    gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu),
+                          gtk_separator_menu_item_new());
+
+    tray->water_toggle_item = gtk_check_menu_item_new_with_label("Track water");
+    g_signal_connect(tray->water_toggle_item, "toggled",
+                     G_CALLBACK(on_water_toggled), tray);
+    gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), tray->water_toggle_item);
+
+    tray->water_add_item = gtk_menu_item_new_with_label("Add 250 ml");
+    g_signal_connect(tray->water_add_item, "activate",
+                     G_CALLBACK(on_water_add_activate), tray);
+    gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu), tray->water_add_item);
 
     gtk_menu_shell_append(GTK_MENU_SHELL(tray->menu),
                           gtk_separator_menu_item_new());
@@ -298,4 +329,18 @@ void blink_tray_free(BlinkTray *tray) {
     tray->pause_item = NULL;
     tray->break_now_item = NULL;
     free(tray);
+}
+
+void blink_tray_set_water(BlinkTray *tray, bool enabled,
+                          int total_ml, int goal_ml) {
+    if (tray == NULL) {
+        return;
+    }
+
+    char label[64];
+    snprintf(label, sizeof(label), "Add 250 ml (%d / %d ml)", total_ml, goal_ml);
+    gtk_menu_item_set_label(GTK_MENU_ITEM(tray->water_add_item), label);
+    gtk_widget_set_sensitive(tray->water_add_item, enabled);
+    gtk_check_menu_item_set_active(
+        GTK_CHECK_MENU_ITEM(tray->water_toggle_item), enabled);
 }
