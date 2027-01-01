@@ -1,2 +1,2 @@
 option('wayland', type: 'feature', value: 'auto',
-       description: 'Build optional Wayland layer shell support')
+       description: 'Build optional Wayland layer shell and ext-idle-notify idle support')
