@@ -67,12 +67,12 @@ Every eligible SWoC PR must have the exact labels added **before** it is merged:
 
 ```bash
 # Manjaro / Arch
-sudo pacman -S --needed meson ninja pkgconf glib2 gtk3 \
+sudo pacman -S --needed meson ninja pkgconf glib2 gtk3 json-glib \
   libayatana-appindicator libx11 libxss libcanberra
 
 # Debian / Ubuntu
 sudo apt install meson ninja-build pkg-config libglib2.0-dev libgtk-3-dev \
-  libayatana-appindicator3-dev libx11-dev libxss-dev libcanberra-dev \
+  libjson-glib-dev libayatana-appindicator3-dev libx11-dev libxss-dev libcanberra-dev \
   desktop-file-utils appstream
 ```
 
