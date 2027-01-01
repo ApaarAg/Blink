@@ -25,6 +25,7 @@ class HydrationReminder {
     private var lastTotalMl = 0
 
     fun onActive(deltaMs: Long, water: Hydration): Boolean {
+        // Logic -> if the total is higher then a new glass is added , so reset the timer
         if (water.totalMl > lastTotalMl) activeMs = 0L
         lastTotalMl = water.totalMl
 
