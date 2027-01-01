@@ -10,8 +10,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -24,6 +22,7 @@ import androidx.core.content.ContextCompat
 import io.github.francescaclementine.blink.BreakActivity
 import io.github.francescaclementine.blink.MainActivity
 import io.github.francescaclementine.blink.R
+import io.github.francescaclementine.blink.core.AndroidBreakSoundController
 import io.github.francescaclementine.blink.core.BlinkConfig
 import io.github.francescaclementine.blink.core.BlinkConfigStore
 import io.github.francescaclementine.blink.core.BlinkEvent
@@ -31,6 +30,7 @@ import io.github.francescaclementine.blink.core.BlinkPhase
 import io.github.francescaclementine.blink.core.BlinkRuntime
 import io.github.francescaclementine.blink.core.BlinkStatsModel
 import io.github.francescaclementine.blink.core.BlinkStatsStore
+import io.github.francescaclementine.blink.widget.BlinkWidgetUpdater
 import io.github.francescaclementine.blink.core.BlinkTimer
 import io.github.francescaclementine.blink.core.BreakMode
 import java.time.LocalDate
@@ -44,11 +44,12 @@ class BlinkService : Service() {
     private lateinit var stats: BlinkStatsModel
     private lateinit var timer: BlinkTimer
     private lateinit var overlay: BlinkOverlayController
+    private lateinit var soundController: AndroidBreakSoundController
 
     private var lastStatsSaveMs = 0L
     private var receiverRegistered = false
     private var breakPromptIndex = 0
-    private var currentBreakPrompt = BlinkTimer.BREAK_PROMPTS.first()
+    private var currentBreakPrompt = ""
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -79,6 +80,7 @@ class BlinkService : Service() {
         configStore = BlinkConfigStore(this)
         statsStore = BlinkStatsStore(this)
         config = configStore.load()
+        currentBreakPrompt = resources.getStringArray(R.array.break_prompts).first()
         stats = statsStore.load()
         timer = BlinkTimer(
             workSeconds = config.workSeconds,
@@ -92,6 +94,7 @@ class BlinkService : Service() {
             onSkip = { handleSkip() },
             onSnooze = { handleSnooze() },
         )
+        soundController = AndroidBreakSoundController(this, handler)
         createChannels()
 
         val filter = IntentFilter().apply {
@@ -140,6 +143,7 @@ class BlinkService : Service() {
                 timer.stop()
                 statsStore.save(stats)
                 BlinkRuntime.publish(timer, config, stats, now)
+                runCatching { BlinkWidgetUpdater.updateAll(this) }
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
@@ -296,7 +300,12 @@ class BlinkService : Service() {
     }
 
     private fun advanceBreakPrompt() {
-        currentBreakPrompt = BlinkTimer.breakPrompt(config.rotatingPrompts, breakPromptIndex)
+        val prompts = resources.getStringArray(R.array.break_prompts)
+        currentBreakPrompt = if (!config.rotatingPrompts || prompts.isEmpty()) {
+            prompts.firstOrNull().orEmpty()
+        } else {
+            prompts[breakPromptIndex.mod(prompts.size)]
+        }
         if (config.rotatingPrompts) {
             breakPromptIndex++
         }
@@ -307,7 +316,7 @@ class BlinkService : Service() {
         val remMs = timer.remainingMs(now)
         val useOverlay = config.breakMode == BreakMode.OVERLAY && Settings.canDrawOverlays(this)
         if (useOverlay) {
-            overlay.show(config, remMs, if (timer.movementBreakActive) BlinkTimer.movementCue(120000L - remMs) else currentBreakPrompt)
+            overlay.show(config, remMs, if (timer.movementBreakActive) movementCue(120000L - remMs) else currentBreakPrompt)
         } else {
             postBreakNotification()
             if (config.breakMode == BreakMode.OVERLAY) {
@@ -322,13 +331,15 @@ class BlinkService : Service() {
         }
     }
 
+    private fun movementCue(elapsedMs: Long): String {
+        val cues = resources.getStringArray(R.array.movement_cues)
+        val cue = cues[((elapsedMs / 30_000L).toInt()).coerceIn(0, cues.lastIndex)]
+        return "$cue ${getString(R.string.movement_safety_text)}"
+    }
+
     private fun playChimeIfEnabled() {
         if (!config.soundEnabled) return
-        runCatching {
-            val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 45)
-            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 160)
-            handler.postDelayed({ runCatching { tg.release() } }, 350L)
-        }
+        soundController.play(config.soundUri)
     }
 
     private fun enterForeground(notification: Notification) {
@@ -345,6 +356,7 @@ class BlinkService : Service() {
 
     private fun publishAndNotify(now: Long) {
         BlinkRuntime.publish(timer, config, stats, now, currentBreakPrompt)
+        runCatching { BlinkWidgetUpdater.updateAll(this) }
         if (timer.phase != BlinkPhase.STOPPED) {
             runCatching { nm.notify(NOTIF_STATUS_ID, buildStatusNotification(now)) }
         }
@@ -353,18 +365,18 @@ class BlinkService : Service() {
     private fun buildStatusNotification(now: Long): Notification {
         val rem = timer.remainingSeconds(now)
         val (title, text) = when (timer.phase) {
-            BlinkPhase.WORK -> "Blink · ${BlinkTimer.formatRemaining(rem)}" to "Next eye break in ${BlinkTimer.formatRemaining(rem)}"
-            BlinkPhase.BREAK -> "Eye break · ${rem} s" to "Look 20 feet (6 m) away and blink."
+            BlinkPhase.WORK -> "${getString(R.string.app_name)} · ${BlinkTimer.formatRemaining(rem)}" to getString(R.string.next_eye_break_in, BlinkTimer.formatRemaining(rem))
+            BlinkPhase.BREAK -> getString(R.string.notification_break_countdown, rem.toInt()) to getString(R.string.look_20_feet_and_blink)
             BlinkPhase.PAUSED -> {
                 val timed = timer.timedPauseRemainingSeconds(now)
                 if (timed > 0L) {
-                    "Blink · Paused" to "Resumes in ${BlinkTimer.formatRemaining(timed)}"
+                    "${getString(R.string.app_name)} · ${getString(R.string.status_paused)}" to getString(R.string.resumes_in, BlinkTimer.formatRemaining(timed))
                 } else {
-                    "Blink · Paused" to "Tap Resume when ready"
+                    "${getString(R.string.app_name)} · ${getString(R.string.status_paused)}" to getString(R.string.tap_resume_when_ready)
                 }
             }
-            BlinkPhase.AWAY -> "Blink · Away" to "Paused while screen is off"
-            BlinkPhase.STOPPED -> "Blink" to "Stopped"
+            BlinkPhase.AWAY -> "${getString(R.string.app_name)} · ${getString(R.string.status_away)}" to getString(R.string.paused_screen_off)
+            BlinkPhase.STOPPED -> getString(R.string.app_name) to getString(R.string.stopped)
         }
 
         val openIntent = PendingIntent.getActivity(
@@ -386,20 +398,20 @@ class BlinkService : Service() {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
 
         if (timer.phase == BlinkPhase.PAUSED) {
-            builder.addAction(0, "Resume", servicePendingIntent(ACTION_RESUME, 11))
+            builder.addAction(0, getString(R.string.resume), servicePendingIntent(ACTION_RESUME, 11))
         } else if (timer.phase == BlinkPhase.WORK) {
-            builder.addAction(0, "Pause", servicePendingIntent(ACTION_PAUSE, 12))
-            builder.addAction(0, "Break now", servicePendingIntent(ACTION_BREAK_NOW, 13))
+            builder.addAction(0, getString(R.string.pause), servicePendingIntent(ACTION_PAUSE, 12))
+            builder.addAction(0, getString(R.string.break_now), servicePendingIntent(ACTION_BREAK_NOW, 13))
         }
-        builder.addAction(0, "Stop", servicePendingIntent(ACTION_STOP, 14))
+        builder.addAction(0, getString(R.string.stop), servicePendingIntent(ACTION_STOP, 14))
         return builder.build()
     }
 
     private fun postWarningNotification() {
         val notif = NotificationCompat.Builder(this, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_blink)
-            .setContentTitle("Eye break in 10 s")
-            .setContentText("Look far away soon.")
+            .setContentTitle(getString(R.string.eye_break_in_10_seconds))
+            .setContentText(getString(R.string.look_far_away_soon))
             .setAutoCancel(true)
             .setTimeoutAfter(10_000L)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -410,8 +422,8 @@ class BlinkService : Service() {
     private fun postStretchNotification() {
         val notif = NotificationCompat.Builder(this, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_blink)
-            .setContentTitle("Time to stretch")
-            .setContentText("You've been active for 60 minutes. Stand up and relax your shoulders.")
+            .setContentTitle(getString(R.string.time_to_stretch))
+            .setContentText(getString(R.string.stretch_notification))
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
@@ -430,18 +442,18 @@ class BlinkService : Service() {
 
         val builder = NotificationCompat.Builder(this, CHANNEL_BREAK)
             .setSmallIcon(R.drawable.ic_stat_blink)
-            .setContentTitle("Time for a 20-20-20 eye break")
-            .setContentText("Look 20 feet (6 m) away for ${config.breakSeconds} seconds.")
+            .setContentTitle(getString(R.string.time_for_eye_break))
+            .setContentText(getString(R.string.break_notification_text, config.breakSeconds))
             .setContentIntent(breakIntent)
             .setFullScreenIntent(breakIntent, true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setOngoing(true)
             .setAutoCancel(false)
-            .addAction(0, "Snooze", servicePendingIntent(ACTION_SNOOZE, 21))
+            .addAction(0, getString(R.string.snooze), servicePendingIntent(ACTION_SNOOZE, 21))
 
         if (!config.strictMode) {
-            builder.addAction(0, "Skip", servicePendingIntent(ACTION_SKIP, 22))
+            builder.addAction(0, getString(R.string.skip), servicePendingIntent(ACTION_SKIP, 22))
         }
         runCatching { nm.notify(NOTIF_BREAK_ID, builder.build()) }
     }
@@ -466,26 +478,27 @@ class BlinkService : Service() {
 
     private fun createChannels() {
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_STATUS, "Timer Status", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Ongoing countdown notification while Blink is active"
+            NotificationChannel(CHANNEL_STATUS, getString(R.string.channel_timer_status), NotificationManager.IMPORTANCE_LOW).apply {
+                description = getString(R.string.channel_timer_status_description)
                 setShowBadge(false)
             },
         )
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_BREAK, "Eye Break Reminders", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Alerts when it is time for a 20-20-20 break"
+            NotificationChannel(CHANNEL_BREAK, getString(R.string.channel_eye_breaks), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = getString(R.string.channel_eye_breaks_description)
                 setSound(null, null)
             },
         )
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ALERTS, "Warnings & Stretch", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "10-second pre-break warnings and 60-minute stretch reminders"
+            NotificationChannel(CHANNEL_ALERTS, getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = getString(R.string.channel_alerts_description)
             },
         )
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(tickRunnable)
+        soundController.stop()
         overlay.dismiss()
         if (receiverRegistered) {
             runCatching { unregisterReceiver(screenReceiver) }

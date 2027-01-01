@@ -32,6 +32,12 @@ blink_timer_lib = static_library(
   include_directories: include_directories('src'),
 )
 
+blink_cli_remote_lib = static_library(
+  'blink_cli_remote',
+  files('src/cli_remote.c'),
+  include_directories: include_directories('src'),
+)
+
 blink_config_lib = static_library(
   'blink_config',
   files('src/config.c'),
@@ -45,6 +51,10 @@ blink_stats_lib = static_library(
   include_directories: include_directories('src'),
   dependencies: [glib_dep],
 )
+
+test_presets = executable('test_presets', 'tests/test_presets.c',
+  include_directories: include_directories('src'))
+test('presets', test_presets)
 
 test_timer = executable(
   'test_timer',
@@ -86,6 +96,13 @@ test_hydration_store = executable(
   dependencies: [glib_dep],
 )
 test('hydration_store', test_hydration_store)
+test_cli_remote = executable(
+  'test_cli_remote',
+  files('tests/test_cli_remote.c'),
+  include_directories: include_directories('src'),
+  link_with: blink_cli_remote_lib,
+)
+test('cli_remote', test_cli_remote)
 
 test_display_backend = executable(
   'test_display_backend',
@@ -95,6 +112,14 @@ test_display_backend = executable(
   c_args: wayland_args,
 )
 test('display_backend', test_display_backend)
+
+test_sound = executable(
+  'test_sound',
+  files('tests/test_sound.c', 'src/sound.c'),
+  include_directories: include_directories('src'),
+  dependencies: [glib_dep, gtk_dep, canberra_dep],
+)
+test('sound', test_sound)
 
 gnome = import('gnome')
 
@@ -108,10 +133,10 @@ executable(
   'blink',
   files('src/main.c', 'src/activity.c',
   'src/display_backend.c', 'src/overlay.c', 'src/settings.c',
-        'src/stats_window.c', 'src/tray.c', 'src/hydration.c',
+        'src/sound.c', 'src/stats_window.c', 'src/tray.c', 'src/hydration.c',
         'src/hydration_store.c'),
   blink_resources,
-  link_with: [blink_timer_lib, blink_config_lib, blink_stats_lib],
+  link_with: [blink_timer_lib, blink_cli_remote_lib, blink_config_lib, blink_stats_lib],
   dependencies: [
     glib_dep,
     gio_dep,

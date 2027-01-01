@@ -1,3 +1,137 @@
 <resources>
     <string name="app_name">Blink</string>
+    <string name="tab_timer">Timer</string>
+    <string name="tab_stats">Stats</string>
+    <string name="tab_settings">Settings</string>
+    <string name="status_ready">Ready</string>
+    <string name="status_focusing">Focusing</string>
+    <string name="status_eye_break">Eye break</string>
+    <string name="status_paused">Paused</string>
+    <string name="status_paused_remaining">Paused · %1$s</string>
+    <string name="status_screen_off">Screen off</string>
+    <string name="status_away">Away</string>
+    <string name="mode_overlay">Full-screen overlay mode</string>
+    <string name="mode_notification">Notification mode</string>
+    <string name="overlay_permission_prompt">Allow full-screen breaks so Blink can pop up over other apps when it’s time to rest.</string>
+    <string name="enable_full_screen_breaks">Enable full-screen breaks</string>
+    <string name="look_far_and_blink">Look far away &amp; blink</string>
+    <string name="until_next_break">until next break</string>
+    <string name="start_blink">Start Blink</string>
+    <string name="break_now">Break now</string>
+    <string name="pause">Pause</string>
+    <string name="pause_30m">Pause 30m</string>
+    <string name="pause_1h">Pause 1h</string>
+    <string name="stop_timer">Stop timer</string>
+    <string name="resume">Resume</string>
+    <string name="stop">Stop</string>
+    <string name="snooze">Snooze</string>
+    <string name="skip">Skip</string>
+    <string name="completed">Completed</string>
+    <string name="skipped">Skipped</string>
+    <string name="snoozed">Snoozed</string>
+    <string name="active">Active</string>
+    <string name="stats_storage_note">Stored locally as CSV · zero network access</string>
+    <string name="today">Today</string>
+    <string name="seven_days">7 days</string>
+    <string name="thirty_days">30 days</string>
+    <string name="completed_breaks_today">completed breaks today</string>
+    <string name="active_screen_time">Active screen time</string>
+    <string name="skipped_breaks">Skipped breaks</string>
+    <string name="snoozed_breaks">Snoozed breaks</string>
+    <string name="completed_breaks_month">completed breaks in the last 30 days</string>
+    <string name="month_note">Every break gives your eyes a rest.</string>
+    <string name="month_note_empty">Your completed breaks will show up here.</string>
+    <string name="month_chart_description">Completed breaks per day, oldest to today</string>
+    <string name="average_daily_screen_time">Average daily screen time</string>
+    <string name="days_with_completed_break">Days with a completed break</string>
+    <string name="table_day">DAY</string>
+    <string name="table_done">DONE</string>
+    <string name="table_skip">SKIP</string>
+    <string name="table_snooze">SNZ</string>
+    <string name="table_active">ACTIVE</string>
+    <string name="total">Total</string>
+    <string name="break_style">BREAK STYLE</string>
+    <string name="notification">Notification</string>
+    <string name="full_screen_overlay">Full-screen overlay</string>
+    <string name="overlay_permission_explanation">Overlay permission is needed to draw the break screen over other apps. Until granted, Blink falls back to notifications.</string>
+    <string name="grant_overlay_permission">Grant overlay permission</string>
+    <string name="allow_notifications">Allow notifications</string>
+    <string name="timers">TIMERS</string>
+    <string name="test_15_5">Test 15s/5s</string>
+    <string name="rule_20_20_20">20-20-20</string>
+    <string name="work_interval">Work interval</string>
+    <string name="break_duration">Break duration</string>
+    <string name="snooze_duration">Snooze duration</string>
+    <string name="reset_after_screen_off">Reset after screen off</string>
+    <string name="behavior">BEHAVIOR</string>
+    <string name="break_chime_sound">Break chime sound</string>
+    <string name="test_sound">Test sound</string>
+    <string name="custom_break_chime">Custom break chime</string>
+    <string name="choose">Choose</string>
+    <string name="reset">Reset</string>
+    <string name="choose_break_chime">Choose break chime</string>
+    <string name="default_chime">Default chime</string>
+    <string name="custom_tone">Custom tone</string>
+    <string name="strict_mode">Strict mode (hide Skip, keep ×/Back)</string>
+    <string name="stretch_reminder">60-min stretch reminder</string>
+    <string name="rotate_break_prompts">Rotate break prompts</string>
+    <string name="start_on_boot">Start automatically on boot</string>
+    <string name="personal_break_note_label">Personal break note (optional)</string>
+    <string name="personal_break_note_placeholder">Rest your jaw</string>
+    <string name="personal_break_note_count">%1$d/%2$d</string>
+    <string name="saved">Saved</string>
+    <string name="save_settings">Save settings</string>
+    <string name="snooze_minutes">Snooze %1$d min</string>
+    <string name="snooze_seconds">Snooze %1$d s</string>
+    <string name="snooze_minutes_seconds">Snooze %1$dm %2$ds</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_seconds">%1$d s</string>
+    <string name="duration_minutes_seconds">%1$dm %2$ds</string>
+    <string name="duration_minutes_seconds_words">%1$d min %2$d s</string>
+    <string name="dismiss_break">Dismiss break</string>
+    <string name="strict_dismiss_hint">Strict mode · Tap × or Back to dismiss</string>
+    <string name="dismiss_hint">Tap × or Back to dismiss</string>
+    <string name="next_eye_break_in">Next eye break in %1$s</string>
+    <string name="notification_break_countdown">Eye break · %1$d s</string>
+    <string name="look_20_feet_and_blink">Look 20 feet (6 m) away and blink.</string>
+    <string name="resumes_in">Resumes in %1$s</string>
+    <string name="tap_resume_when_ready">Tap Resume when ready</string>
+    <string name="paused_screen_off">Paused while screen is off</string>
+    <string name="stopped">Stopped</string>
+    <string name="eye_break_in_10_seconds">Eye break in 10 s</string>
+    <string name="look_far_away_soon">Look far away soon.</string>
+    <string name="time_to_stretch">Time to stretch</string>
+    <string name="stretch_notification">You’ve been active for 60 minutes. Stand up and relax your shoulders.</string>
+    <string name="time_for_eye_break">Time for a 20-20-20 eye break</string>
+    <string name="break_notification_text">Look 20 feet (6 m) away for %1$d seconds.</string>
+    <string name="channel_timer_status">Timer Status</string>
+    <string name="channel_timer_status_description">Ongoing countdown notification while Blink is active</string>
+    <string name="channel_eye_breaks">Eye Break Reminders</string>
+    <string name="channel_eye_breaks_description">Alerts when it is time for a 20-20-20 break</string>
+    <string name="channel_alerts">Warnings &amp; Stretch</string>
+    <string name="channel_alerts_description">10-second pre-break warnings and 60-minute stretch reminders</string>
+    <string name="rule_text">20-20-20: Every %1$s, look at something 20 feet (6 m) away for %2$s.</string>
+    <plurals name="duration_minute_words">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="duration_second_words">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <string-array name="break_prompts">
+        <item>Look far away and blink.</item>
+        <item>Blink slowly a few times.</item>
+        <item>Relax your shoulders and unclench your jaw.</item>
+        <item>Soften your gaze on a distant object.</item>
+        <item>Rest your eyes closed for a moment.</item>
+        <item>Check your posture and drop your shoulders.</item>
+    </string-array>
+    <string name="movement_safety_text">Move gently. Stop any cue that causes pain, numbness, dizziness, or sharp discomfort. Skip movements that do not suit your body. This guidance is general information and is not medical advice.</string>
+    <string-array name="movement_cues">
+        <item>Step 1 of 4. Neck tilt. Slowly tilt your head toward one shoulder. Switch sides halfway. Keep the range small and comfortable.</item>
+        <item>Step 2 of 4. Shoulder roll. Roll both shoulders slowly in a comfortable circle. Breathe slowly and keep your neck relaxed.</item>
+        <item>Step 3 of 4. Wrist stretch. Extend one arm and gently draw the fingers back with the other hand. Switch sides halfway. Use light pressure only.</item>
+        <item>Step 4 of 4. Stand and walk. Stand if you are able. Walk at an easy pace and look far away. Sit again if you feel unsteady.</item>
+    </string-array>
 </resources>

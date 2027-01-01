@@ -31,10 +31,12 @@ static void assert_defaults(const BlinkConfig *cfg) {
     CHECK(cfg->idle_pause_seconds == 120);
     CHECK(cfg->idle_reset_seconds == 300);
     CHECK(!cfg->sound_enabled);
+    CHECK(cfg->sound_path[0] == '\0');
     CHECK(!cfg->strict_mode);
     CHECK(!cfg->stretch_reminder_enabled);
     CHECK(cfg->rotating_prompts);
     CHECK(!cfg->start_on_login);
+    CHECK(cfg->break_note[0] == '\0');
 }
 
 static void test_defaults_and_null_guards(void) {
@@ -63,6 +65,7 @@ static void test_save_and_load_roundtrip(const char *tmp_dir) {
         .idle_pause_seconds = 180,
         .idle_reset_seconds = 420,
         .sound_enabled = true,
+        .sound_path = "/usr/share/sounds/freedesktop/stereo/complete.oga",
         .strict_mode = true,
         .stretch_reminder_enabled = true,
         .rotating_prompts = false,
@@ -79,6 +82,8 @@ static void test_save_and_load_roundtrip(const char *tmp_dir) {
     CHECK(loaded.idle_pause_seconds == 180);
     CHECK(loaded.idle_reset_seconds == 420);
     CHECK(loaded.sound_enabled);
+    CHECK(strcmp(loaded.sound_path,
+                 "/usr/share/sounds/freedesktop/stereo/complete.oga") == 0);
     CHECK(loaded.strict_mode);
     CHECK(loaded.stretch_reminder_enabled);
     CHECK(!loaded.rotating_prompts);
@@ -103,6 +108,7 @@ static void test_save_and_load_roundtrip(const char *tmp_dir) {
     CHECK(loaded.idle_pause_seconds == 600);
     CHECK(loaded.idle_reset_seconds == 600);
     CHECK(loaded.sound_enabled);
+    CHECK(loaded.sound_path[0] == '\0');
 
     g_unlink(path);
     char *nested_blink = g_path_get_dirname(path);
@@ -111,6 +117,42 @@ static void test_save_and_load_roundtrip(const char *tmp_dir) {
     g_rmdir(nested);
     g_free(nested);
     g_free(nested_blink);
+    g_free(path);
+}
+
+static void test_break_note(const char *tmp_dir) {
+    BlinkConfig cfg;
+    blink_config_set_defaults(&cfg);
+    blink_config_set_break_note(&cfg, "  Sit up\nstraight  ");
+    CHECK(strcmp(cfg.break_note, "Sit up straight") == 0);
+    blink_config_set_break_note(&cfg, " \t\n ");
+    CHECK(cfg.break_note[0] == '\0');
+    blink_config_set_break_note(&cfg, "\xff");
+    CHECK(cfg.break_note[0] == '\0');
+
+    GString *long_note = g_string_new(NULL);
+    for (int i = 0; i < 130; i++) {
+        g_string_append_unichar(long_note, 0x1f642);
+    }
+    blink_config_set_break_note(&cfg, long_note->str);
+    CHECK(g_utf8_validate(cfg.break_note, -1, NULL));
+    CHECK(g_utf8_strlen(cfg.break_note, -1) == BLINK_BREAK_NOTE_MAX_CHARS);
+    g_string_free(long_note, TRUE);
+
+    char *path = g_build_filename(tmp_dir, "note.ini", NULL);
+    blink_config_set_break_note(&cfg, "Rest your jaw");
+    CHECK(blink_config_save(&cfg, path));
+    BlinkConfig loaded;
+    CHECK(blink_config_load(&loaded, path));
+    CHECK(strcmp(loaded.break_note, "Rest your jaw") == 0);
+    blink_config_set_break_note(&loaded, "");
+    CHECK(blink_config_save(&loaded, path));
+    CHECK(blink_config_load(&cfg, path));
+    CHECK(cfg.break_note[0] == '\0');
+    CHECK(g_file_set_contents(path, "[blink]\nwork_seconds=900\n", -1, NULL));
+    CHECK(blink_config_load(&cfg, path));
+    CHECK(cfg.break_note[0] == '\0');
+    g_unlink(path);
     g_free(path);
 }
 
@@ -254,6 +296,7 @@ int main(void) {
     test_defaults_and_null_guards();
     test_save_and_load_roundtrip(tmp_dir);
     test_missing_and_broken_configs(tmp_dir);
+    test_break_note(tmp_dir);
     test_autostart(tmp_dir);
     test_background_portal_options();
 

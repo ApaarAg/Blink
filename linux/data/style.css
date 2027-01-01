@@ -226,6 +226,11 @@ window.blink-dialog switch slider {
   border-color: @blink_accent;
 }
 
+.blink-btn-compact {
+  font-size: 12px;
+  padding: 5px 12px;
+}
+
 /* Stats window tabs & metrics */
 window.blink-dialog stackswitcher button {
   font-size: 13px;

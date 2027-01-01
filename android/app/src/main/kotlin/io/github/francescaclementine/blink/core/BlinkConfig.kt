@@ -14,19 +14,36 @@ data class BlinkConfig(
     val awayResetSeconds: Int = DEFAULT_AWAY_RESET_SECONDS,
     val breakMode: BreakMode = BreakMode.OVERLAY,
     val soundEnabled: Boolean = false,
+    val soundUri: String = "",
     val strictMode: Boolean = false,
     val stretchReminderEnabled: Boolean = false,
     val rotatingPrompts: Boolean = true,
     val startOnBoot: Boolean = false,
+    val personalBreakNote: String = "",
 ) {
+    fun breakCaption(prompt: String): String =
+        if (personalBreakNote.isBlank()) prompt else "$personalBreakNote\n$prompt"
+
     fun sanitized(): BlinkConfig = copy(
         workSeconds = workSeconds.coerceIn(MIN_WORK_SECONDS, MAX_WORK_SECONDS),
         breakSeconds = breakSeconds.coerceIn(MIN_BREAK_SECONDS, MAX_BREAK_SECONDS),
         snoozeSeconds = snoozeSeconds.coerceIn(MIN_SNOOZE_SECONDS, MAX_SNOOZE_SECONDS),
         awayResetSeconds = awayResetSeconds.coerceIn(MIN_AWAY_RESET_SECONDS, MAX_AWAY_RESET_SECONDS),
+        soundUri = soundUri.trim(),
+        personalBreakNote = limitBreakNote(personalBreakNote.trim()).trimEnd(),
     )
 
     companion object {
+        const val MAX_NOTE_LENGTH = 120
+
+        // Preserve spaces while typing and avoid cutting a surrogate pair in half.
+        fun limitBreakNote(input: String): String {
+            val line = input.lineSequence().joinToString(" ")
+                .replace('\u2028', ' ').replace('\u2029', ' ')
+            if (line.codePointCount(0, line.length) <= MAX_NOTE_LENGTH) return line
+            return line.substring(0, line.offsetByCodePoints(0, MAX_NOTE_LENGTH))
+        }
+
         const val DEFAULT_WORK_SECONDS = 1200
         const val DEFAULT_BREAK_SECONDS = 20
         const val DEFAULT_SNOOZE_SECONDS = 300
@@ -56,10 +73,12 @@ class BlinkConfigStore(context: Context) {
             awayResetSeconds = prefs.getInt(KEY_AWAY_RESET_SECONDS, BlinkConfig.DEFAULT_AWAY_RESET_SECONDS),
             breakMode = mode,
             soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, false),
+            soundUri = prefs.getString(KEY_SOUND_URI, "").orEmpty(),
             strictMode = prefs.getBoolean(KEY_STRICT_MODE, false),
             stretchReminderEnabled = prefs.getBoolean(KEY_STRETCH_ENABLED, false),
             rotatingPrompts = prefs.getBoolean(KEY_ROTATING_PROMPTS, true),
             startOnBoot = prefs.getBoolean(KEY_START_ON_BOOT, false),
+            personalBreakNote = prefs.getString(KEY_PERSONAL_BREAK_NOTE, "").orEmpty(),
         ).sanitized()
     }
 
@@ -72,10 +91,12 @@ class BlinkConfigStore(context: Context) {
             .putInt(KEY_AWAY_RESET_SECONDS, clean.awayResetSeconds)
             .putString(KEY_BREAK_MODE, clean.breakMode.name)
             .putBoolean(KEY_SOUND_ENABLED, clean.soundEnabled)
+            .putString(KEY_SOUND_URI, clean.soundUri)
             .putBoolean(KEY_STRICT_MODE, clean.strictMode)
             .putBoolean(KEY_STRETCH_ENABLED, clean.stretchReminderEnabled)
             .putBoolean(KEY_ROTATING_PROMPTS, clean.rotatingPrompts)
             .putBoolean(KEY_START_ON_BOOT, clean.startOnBoot)
+            .putString(KEY_PERSONAL_BREAK_NOTE, clean.personalBreakNote)
             .apply()
         return clean
     }
@@ -88,9 +109,11 @@ class BlinkConfigStore(context: Context) {
         const val KEY_AWAY_RESET_SECONDS = "away_reset_seconds"
         const val KEY_BREAK_MODE = "break_mode"
         const val KEY_SOUND_ENABLED = "sound_enabled"
+        const val KEY_SOUND_URI = "sound_uri"
         const val KEY_STRICT_MODE = "strict_mode"
         const val KEY_STRETCH_ENABLED = "stretch_reminder_enabled"
         const val KEY_ROTATING_PROMPTS = "rotatingPrompts"
+        const val KEY_PERSONAL_BREAK_NOTE = "personal_break_note"
         const val KEY_START_ON_BOOT = "start_on_boot"
     }
 }

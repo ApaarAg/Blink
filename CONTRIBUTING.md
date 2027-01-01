@@ -14,7 +14,8 @@ Blink started as a 20-20-20 eye break reminder, and our goal is to grow it into 
    - `linux` — C11, GTK3, GLib, Cairo, Meson
    - `android` — Kotlin, Jetpack Compose, Gradle
    - `documentation` / `testing` — docs, device testing, screenshots
-3. **Comment on the issue** saying you'd like to work on it, and wait for it to be assigned before opening a PR (so two people don't duplicate work).
+3. **Claim the issue** by commenting `/assign` (or leave a short plan if you want feedback first). Our workflow automatically assigns **1 active issue per contributor at a time** — once your PR is merged, you can claim another!
+4. Please mention whether you're participating through **WOCS** or **SWoC** so we apply the right labels and merge timing.
 
 ---
 
@@ -38,6 +39,23 @@ Every eligible PR must have the exact lowercase labels added **before** it is me
 | `level 3` | Large or complex feature (e.g., Wayland, new health module) | 11 |
 
 > Labels are case- and space-sensitive (`wocs`, `level 1`, `level 2`, `level 3`). Once a PR is merged, its assigned level is final.
+
+---
+
+## Social Winter of Code (SWoC) 2027
+
+Blink is also participating in **Social Winter of Code (SWoC) 2027** (`https://swoc.in`) as a **General / Open Source** project.
+
+Every eligible SWoC PR must have the exact labels added **before** it is merged:
+
+| Label | Meaning | Points |
+| :--- | :--- | :---: |
+| `SWoC27` | Marks the PR as part of SWoC 2027 | — |
+| `Easy` | Small or beginner-friendly fix/doc/test | +20 |
+| `Medium` | Moderate feature or refactor | +30 |
+| `Hard` | Large or complex feature | +40 |
+
+> **WOCS vs. SWoC:** These are two separate programs — please mention which one you are participating in so we apply the right labels (`wocs` + `level X` **or** `SWoC27` + `Easy`/`Medium`/`Hard`) before merging.
 
 ---
 

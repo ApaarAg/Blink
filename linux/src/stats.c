@@ -386,3 +386,28 @@ void blink_stats_get_last_n_days(const BlinkStats *stats,
         }
     }
 }
+
+BlinkStatsSummary blink_stats_summarize(const BlinkDailyStats *days, size_t n) {
+    BlinkStatsSummary summary = {0};
+    if (days == NULL) {
+        return summary;
+    }
+
+    int64_t total_active = 0;
+    int64_t active_days = 0;
+    for (size_t i = 0; i < n; i++) {
+        summary.completed_breaks += days[i].completed_breaks;
+        if (days[i].completed_breaks > 0) {
+            summary.days_with_break++;
+        }
+        /* Days away from the screen should not drag the average down. */
+        if (days[i].active_seconds > 0) {
+            total_active += days[i].active_seconds;
+            active_days++;
+        }
+    }
+    if (active_days > 0) {
+        summary.average_active_seconds = total_active / active_days;
+    }
+    return summary;
+}

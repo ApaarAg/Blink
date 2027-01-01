@@ -18,7 +18,7 @@ Lightweight, offline 20-20-20 eye break reminder written in **C11**, **GTK3**, *
 - **Full-screen multi-monitor overlay** — `#0f1115` dark theme bundled via GResource, `#4db6ac` teal accent, tabular countdown, animated Cairo progress ring, fade in/out, responsive scaling, and RandR hotplug handling. Zero windows or redraw timers kept while hidden.
 - **Never traps input** — no keyboard/pointer grabs and no `override-redirect`; `Esc` always dismisses, even in strict mode.
 - **Activity awareness** — XScreenSaver idle pause (2 min) / reset (5 min), fullscreen deferral (`_NET_WM_STATE_FULLSCREEN`), screen-lock pause, and suspend reset.
-- **Local config & stats** — `~/.config/blink/config.ini` (`GKeyFile`, safe fallback) and `~/.local/share/blink/stats.csv` with lazy Today / 7-day windows.
+- **Local config & stats** — `~/.config/blink/config.ini` (`GKeyFile`, safe fallback) and `~/.local/share/blink/stats.csv` with lazy Today / 7-day / 30-day windows.
 
 ## Build & Install
 
@@ -34,6 +34,20 @@ sudo meson install -C build
 ```
 
 See the root [README.md](../README.md) for prebuilt downloads (`.pkg.tar.zst`, `.AppImage`, `.flatpak`, `.snap`, `.tar.gz`), CLI flags, and benchmarks.
+
+## Remote control from the terminal
+
+While Blink is running, these commands control the running instance through the existing single-instance mechanism, so they work well from XFCE keyboard shortcuts and scripts:
+
+```bash
+blink --status        # print state and remaining time, e.g. work 14:32
+blink --pause         # pause until resumed
+blink --pause 30      # pause for 30 minutes
+blink --resume        # resume the timer
+blink --break-now     # start a break immediately
+```
+
+When no instance is running, the command exits with a helpful message instead of starting a new copy.
 
 ## Wayland
 
