@@ -130,7 +130,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 Launch **Blink** from your application menu or run `blink` (single-instance). Enable autostart under **Tray icon → Settings… → Start on login → Save**.
 
-- **Tray menu**: live remaining time, `Pause` / `Resume`, `Pause for 30 min`, `Pause for 1 hour`, `Break now`, `Stats…`, `Settings…`, and `Quit`.
+- **Tray menu**: live remaining time, `Pause` / `Resume`, `Pause for 30 min`, `Pause for 1 hour`, `Break now`, optional `Focus session` presets (25/5, 50/10, or custom), `Stats…`, `Settings…`, and `Quit`. Focus pauses the regular cycle, offers pause/resume and early stop, then shows a restorative break before returning to the cycle.
 - **During a break**: press **`Esc`** to dismiss (always works, even in strict mode), **Skip** to start a fresh cycle (hidden in strict mode), or **Snooze** to defer.
 
 | Flag | Default | Purpose |
@@ -159,7 +159,7 @@ Local files: `~/.config/blink/config.ini` (`GKeyFile`) and `~/.local/share/blink
 
 ### Android
 
-Open **Blink**, pick **Notification** or **Full-screen overlay** under **Settings**, use **Test 15s/5s** if you want a quick check, and tap **Start Blink** on the **Timer** tab. See [android/README.md](android/README.md) for details.
+Open **Blink**, pick **Notification** or **Full-screen overlay** under **Settings**, use **Test 15s/5s** if you want a quick check, and tap **Start Blink** on the **Timer** tab. The optional Focus session controls also offer Pomodoro (25/5), Deep work (50/10), and a custom focus duration; the regular cycle resumes after a restorative break. See [android/README.md](android/README.md) for details.
 
 ---
 

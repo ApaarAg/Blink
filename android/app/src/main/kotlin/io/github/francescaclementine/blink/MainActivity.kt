@@ -41,6 +41,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -80,6 +81,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -96,6 +98,8 @@ import io.github.francescaclementine.blink.core.BlinkSnapshot
 import io.github.francescaclementine.blink.core.BlinkStatsModel
 import io.github.francescaclementine.blink.core.BlinkTimer
 import io.github.francescaclementine.blink.core.BreakMode
+import io.github.francescaclementine.blink.core.FocusSession
+import io.github.francescaclementine.blink.core.FocusSessionState
 import io.github.francescaclementine.blink.core.Hydration
 import io.github.francescaclementine.blink.core.HydrationStore
 import io.github.francescaclementine.blink.core.DailyStats
@@ -232,6 +236,12 @@ private fun BlinkAppRoot() {
                     },
                     onSkip = { BlinkService.sendAction(context, BlinkService.ACTION_SKIP) },
                     onSnooze = { BlinkService.sendAction(context, BlinkService.ACTION_SNOOZE) },
+                    onStartFocus = { workSeconds, breakSeconds ->
+                        BlinkService.sendFocusAction(context, workSeconds, breakSeconds)
+                    },
+                    onPauseFocus = { BlinkService.sendAction(context, BlinkService.ACTION_PAUSE_FOCUS) },
+                    onResumeFocus = { BlinkService.sendAction(context, BlinkService.ACTION_RESUME_FOCUS) },
+                    onStopFocus = { BlinkService.sendAction(context, BlinkService.ACTION_STOP_FOCUS) },
                 )
 
                 BlinkTab.STATS -> StatsScreen(snapshot = snapshot)
@@ -328,37 +338,59 @@ private fun TimerScreen(
     onBreakNow: () -> Unit,
     onSkip: () -> Unit,
     onSnooze: () -> Unit,
+    onStartFocus: (Int, Int) -> Unit,
+    onPauseFocus: () -> Unit,
+    onResumeFocus: () -> Unit,
+    onStopFocus: () -> Unit,
 ) {
     var liveNowMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(snapshot.phase, snapshot.deadlineElapsedMs) {
+    var customFocusMinutes by remember { mutableStateOf("25") }
+    val focusRunning = snapshot.focusState == FocusSessionState.RUNNING
+    val focusPaused = snapshot.focusState == FocusSessionState.PAUSED
+    val focusActive = focusRunning || focusPaused
+    val activeDeadlineMs = if (focusRunning) {
+        snapshot.focusDeadlineElapsedMs
+    } else {
+        snapshot.deadlineElapsedMs
+    }
+    val activeDurationMs = if (focusRunning) snapshot.focusDurationMs else snapshot.phaseDurationMs
+    LaunchedEffect(snapshot.phase, snapshot.deadlineElapsedMs, snapshot.focusState, snapshot.focusDeadlineElapsedMs) {
         while (
-            (snapshot.phase == BlinkPhase.WORK || snapshot.phase == BlinkPhase.BREAK) &&
-            snapshot.deadlineElapsedMs > 0L
+            ((focusRunning || snapshot.phase == BlinkPhase.WORK || snapshot.phase == BlinkPhase.BREAK)) &&
+            activeDeadlineMs > 0L
         ) {
             liveNowMs = SystemClock.elapsedRealtime()
-            val rem = (snapshot.deadlineElapsedMs - liveNowMs).coerceAtLeast(0L)
+            val rem = (activeDeadlineMs - liveNowMs).coerceAtLeast(0L)
             if (rem <= 0L) break
             val waitMs = (rem % 1000L).let { if (it == 0L) 1000L else it }.coerceAtMost(1000L)
             delay(waitMs)
         }
     }
 
-    val isLiveTicking = (snapshot.phase == BlinkPhase.WORK || snapshot.phase == BlinkPhase.BREAK) &&
-            snapshot.deadlineElapsedMs > 0L
-    val displayRemainingSeconds = if (isLiveTicking) {
-        val rem = (snapshot.deadlineElapsedMs - liveNowMs).coerceAtLeast(0L)
+    val isLiveTicking = (focusRunning || snapshot.phase == BlinkPhase.WORK || snapshot.phase == BlinkPhase.BREAK) &&
+            activeDeadlineMs > 0L
+    val displayRemainingSeconds = if (focusPaused) {
+        snapshot.focusRemainingSeconds
+    } else if (isLiveTicking) {
+        val rem = (activeDeadlineMs - liveNowMs).coerceAtLeast(0L)
         if (rem <= 0L) 0L else ceil(rem / 1000.0).toLong()
     } else {
         snapshot.remainingSeconds
     }
-    val displayProgress = if (isLiveTicking && snapshot.phaseDurationMs > 0L) {
-        ((snapshot.deadlineElapsedMs - liveNowMs).coerceAtLeast(0L).toFloat() /
-                snapshot.phaseDurationMs.toFloat()).coerceIn(0f, 1f)
+    val displayProgress = if (focusPaused && snapshot.focusDurationMs > 0L) {
+        (snapshot.focusRemainingMs.toFloat() / snapshot.focusDurationMs.toFloat()).coerceIn(0f, 1f)
+    } else if (isLiveTicking && activeDurationMs > 0L) {
+        ((activeDeadlineMs - liveNowMs).coerceAtLeast(0L).toFloat() /
+                activeDurationMs.toFloat()).coerceIn(0f, 1f)
     } else {
         snapshot.progress
     }
 
-    val (statusLabel, statusColor) = when (snapshot.phase) {
+    val (statusLabel, statusColor) = when {
+        focusRunning -> stringResource(R.string.focus_session) to BlinkAccent
+        focusPaused -> stringResource(R.string.focus_paused) to BlinkTextMuted
+        snapshot.focusRestActive -> stringResource(R.string.focus_restorative_break) to BlinkAccent
+        else -> when (snapshot.phase) {
         BlinkPhase.STOPPED -> stringResource(R.string.status_ready) to BlinkTextMuted
         BlinkPhase.WORK -> stringResource(R.string.status_focusing) to BlinkAccent
         BlinkPhase.BREAK -> stringResource(R.string.status_eye_break) to BlinkAccent
@@ -368,6 +400,7 @@ private fun TimerScreen(
             stringResource(R.string.status_paused) to BlinkTextMuted
         }
         BlinkPhase.AWAY -> stringResource(R.string.status_screen_off) to BlinkTextMuted
+        }
     }
 
     Column(
@@ -491,7 +524,9 @@ private fun TimerScreen(
                     color = BlinkText,
                 )
                 Text(
-                    text = if (snapshot.phase == BlinkPhase.BREAK) {
+                    text = if (focusActive) {
+                        stringResource(R.string.focus_remaining_label)
+                    } else if (snapshot.phase == BlinkPhase.BREAK) {
                         stringResource(R.string.look_far_and_blink)
                     } else {
                         stringResource(R.string.until_next_break)
@@ -505,10 +540,11 @@ private fun TimerScreen(
         Spacer(Modifier.height(24.dp))
 
         Text(
-            text = formatRuleText(
-                snapshot.config.workSeconds,
-                snapshot.config.breakSeconds,
-            ),
+            text = if (focusActive) {
+                stringResource(R.string.focus_mode_description)
+            } else {
+                formatRuleText(snapshot.config.workSeconds, snapshot.config.breakSeconds)
+            },
             color = BlinkTextMuted,
             fontSize = 14.sp,
             lineHeight = 20.sp,
@@ -518,7 +554,40 @@ private fun TimerScreen(
 
         Spacer(Modifier.height(28.dp))
 
-        when (snapshot.phase) {
+        if (focusActive) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (focusRunning) {
+                    OutlinedButton(
+                        onClick = onPauseFocus,
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, BlinkBorderStrong),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                    ) {
+                        Text(stringResource(R.string.pause), color = BlinkTextMuted)
+                    }
+                } else {
+                    Button(
+                        onClick = onResumeFocus,
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = BlinkAccent, contentColor = BlinkBg),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                    ) {
+                        Text(stringResource(R.string.resume), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                OutlinedButton(
+                    onClick = onStopFocus,
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, BlinkBorderStrong),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) {
+                    Text(stringResource(R.string.stop_focus), color = BlinkTextMuted)
+                }
+            }
+        } else when (snapshot.phase) {
             BlinkPhase.STOPPED -> {
                 Button(
                     onClick = onStart,
@@ -651,6 +720,77 @@ private fun TimerScreen(
                             Text(stringResource(R.string.skip), color = BlinkTextMuted)
                         }
                     }
+                }
+            }
+        }
+
+        if (!focusActive && !snapshot.focusRestActive &&
+            (snapshot.phase == BlinkPhase.STOPPED || snapshot.phase == BlinkPhase.WORK)
+        ) {
+            Spacer(Modifier.height(8.dp))
+            BlinkCard {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        stringResource(R.string.focus_session_optional),
+                        color = BlinkText,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                onStartFocus(
+                                    FocusSession.POMODORO_WORK_SECONDS,
+                                    FocusSession.POMODORO_BREAK_SECONDS,
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.focus_pomodoro), color = BlinkTextMuted, fontSize = 12.sp)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onStartFocus(
+                                    FocusSession.DEEP_WORK_SECONDS,
+                                    FocusSession.DEEP_WORK_BREAK_SECONDS,
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.focus_deep_work), color = BlinkTextMuted, fontSize = 12.sp)
+                        }
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedTextField(
+                            value = customFocusMinutes,
+                            onValueChange = { value ->
+                                if (value.length <= 3 && value.all(Char::isDigit)) {
+                                    customFocusMinutes = value
+                                }
+                            },
+                            label = { Text(stringResource(R.string.custom_focus_minutes)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                customFocusMinutes.toIntOrNull()
+                                    ?.takeIf { it in 1..480 }
+                                    ?.let { onStartFocus(it * 60, FocusSession.POMODORO_BREAK_SECONDS) }
+                            },
+                            enabled = customFocusMinutes.toIntOrNull() in 1..480,
+                        ) {
+                            Text(stringResource(R.string.start_focus), color = BlinkAccent)
+                        }
+                    }
+                    Text(
+                        stringResource(R.string.focus_custom_break_note),
+                        color = BlinkTextSubtle,
+                        fontSize = 12.sp,
+                    )
                 }
             }
         }

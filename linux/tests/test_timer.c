@@ -689,6 +689,26 @@ static void test_break_prompts(void) {
     CHECK(strstr(blink_timer_movement_safety_text(), "not medical advice") != NULL);
 }
 
+static void test_custom_duration_break(void) {
+    BlinkTimer timer;
+    BlinkTimerConfig cfg = short_config();
+    BlinkTimerConfig updated;
+    CHECK(blink_timer_init(&timer, &cfg, 0));
+    CHECK(blink_timer_break_for(&timer, 300000, 0) ==
+          BLINK_TIMER_EVENT_BREAK_STARTED);
+    CHECK(blink_timer_remaining_ms(&timer, 0) == 300000);
+    CHECK(blink_timer_total_ms(&timer) == 300000);
+
+    CHECK(blink_timer_config_from_seconds(&updated, 20, 15, 6));
+    CHECK(blink_timer_apply_config(&timer, &updated, 1000));
+    CHECK(blink_timer_remaining_ms(&timer, 1000) == 299000);
+    CHECK(blink_timer_total_ms(&timer) == 300000);
+    CHECK(blink_timer_tick(&timer, 300000) ==
+          BLINK_TIMER_EVENT_BREAK_FINISHED);
+    CHECK(blink_timer_state(&timer) == BLINK_TIMER_WORK);
+    CHECK(blink_timer_total_ms(&timer) == updated.work_ms);
+}
+
 int main(void) {
     test_init_and_validation();
     test_work_break_cycle_and_suspend_jump();
@@ -704,6 +724,7 @@ int main(void) {
     test_apply_config();
     test_stretch_reminder();
     test_break_prompts();
+    test_custom_duration_break();
     printf("All timer tests passed.\n");
     return 0;
 }

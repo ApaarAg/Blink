@@ -22,6 +22,7 @@ void blink_overlay_set_durations(BlinkOverlay *overlay,
 void blink_overlay_set_strict_mode(BlinkOverlay *overlay, bool strict_mode);
 void blink_overlay_set_break_note(BlinkOverlay *overlay, const char *note);
 void blink_overlay_set_cue_text(BlinkOverlay *overlay, const char *cue_text);
+void blink_overlay_set_restorative(BlinkOverlay *overlay, bool restorative);
 void blink_overlay_set_cycle_timing(BlinkOverlay *overlay,
                                     int64_t deadline_ms,
                                     int64_t total_ms);

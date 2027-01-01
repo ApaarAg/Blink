@@ -1,0 +1,27 @@
+Blink reminds you to rest your eyes with the 20-20-20 rule: every 20 minutes, look at something 20 feet (6 m) away for 20 seconds.
+
+Breaks
+- Choose a full-screen break or a notification
+- Snooze or skip a break, or start one right away
+- Strict mode hides Skip, but × and Back always close the break
+- Change the work, break and snooze times
+- Rotating break prompts and your own personal note
+- Optional break sound, using the default chime or a tone you pick
+
+Around your day
+- Pauses while the screen is off, and starts a new cycle after a longer time away
+- Pause for 30 minutes, for 1 hour, or until you resume
+- Countdown notification with controls
+- Home screen widget
+- Optional 60-minute stretch reminder and guided movement breaks
+- Optional water tracker with a daily goal and reminders
+- Optional start on boot
+
+Stats
+- Completed, skipped and snoozed breaks, and active screen time
+- Today, 7-day and 30-day views
+
+Private by design
+Blink has no internet permission, no ads, no trackers and no account. Your settings and stats are stored on your device.
+
+Blink gives general information and is not medical advice.

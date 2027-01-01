@@ -85,6 +85,30 @@ class BlinkTimerTest {
     }
 
     @Test
+    fun customFocusRestBreakKeepsItsDurationAcrossConfigChanges() {
+        val timer = BlinkTimer(workSeconds = 20, breakSeconds = 5)
+        timer.start(0L)
+        timer.pause(1_000L)
+        timer.breakNow(2_000L, durationOverrideMs = 300_000L)
+        assertEquals(300_000L, timer.phaseDurationMs)
+        assertEquals(300L, timer.remainingSeconds(2_000L))
+
+        timer.updateDurations(
+            workSeconds = 30,
+            breakSeconds = 20,
+            snoozeSeconds = 10,
+            awayResetSeconds = 60,
+            stretchEnabled = false,
+            nowMs = 3_000L,
+        )
+        assertEquals(300_000L, timer.phaseDurationMs)
+        assertEquals(299L, timer.remainingSeconds(3_000L))
+
+        timer.tick(302_000L)
+        assertEquals(BlinkPhase.WORK, timer.phase)
+    }
+
+    @Test
     fun movementCuesAdvanceEveryThirtySeconds() {
         assertTrue(BlinkTimer.movementCue(0L).contains("Neck tilt"))
         assertTrue(BlinkTimer.movementCue(30000L).contains("Shoulder roll"))

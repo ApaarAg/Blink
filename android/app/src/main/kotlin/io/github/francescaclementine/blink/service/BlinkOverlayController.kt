@@ -61,11 +61,13 @@ class BlinkOverlayController(
         config: BlinkConfig,
         remainingMs: Long,
         cueText: String = context.resources.getStringArray(R.array.break_prompts).first(),
+        restorative: Boolean = false,
+        totalDurationMs: Long = config.breakSeconds * 1000L,
     ) {
         if (!Settings.canDrawOverlays(context)) return
         dismiss()
 
-        totalMs = (config.breakSeconds * 1000L).coerceAtLeast(1000L)
+        totalMs = totalDurationMs.coerceAtLeast(1000L)
         val alreadyElapsed = (totalMs - remainingMs).coerceAtLeast(0L)
         startFrameNs = System.nanoTime() - alreadyElapsed * 1_000_000L
 
@@ -112,7 +114,11 @@ class BlinkOverlayController(
         }
 
         val ruleView = TextView(context).apply {
-            text = formatRuleText(config.workSeconds, config.breakSeconds)
+            text = if (restorative) {
+                context.getString(R.string.focus_break_title)
+            } else {
+                formatRuleText(config.workSeconds, config.breakSeconds)
+            }
             setTextColor(Color.parseColor("#E8EDF2"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
             gravity = Gravity.CENTER

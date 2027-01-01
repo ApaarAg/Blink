@@ -15,6 +15,7 @@ Lightweight, offline 20-20-20 eye break reminder written in **C11**, **GTK3**, *
 ## Features
 
 - **20-20-20 cycle** — pure C11 monotonic timer (`CLOCK_MONOTONIC`) with `CLOCK_BOOTTIME` suspend-gap guard.
+- **Optional Focus sessions** — start Pomodoro (25/5), Deep work (50/10), or custom work/rest durations from the tray; pause/resume or stop early, then take a restorative break before the regular cycle resumes.
 - **Full-screen multi-monitor overlay** — `#0f1115` dark theme bundled via GResource, `#4db6ac` teal accent, tabular countdown, animated Cairo progress ring, fade in/out, responsive scaling, and RandR hotplug handling. Zero windows or redraw timers kept while hidden.
 - **Never traps input** — no keyboard/pointer grabs and no `override-redirect`; `Esc` always dismisses, even in strict mode.
 - **Activity awareness** — XScreenSaver idle pause (2 min) / reset (5 min), fullscreen deferral (`_NET_WM_STATE_FULLSCREEN`), screen-lock pause, and suspend reset.

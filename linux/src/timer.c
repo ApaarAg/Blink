@@ -30,6 +30,7 @@ static void enter_state(BlinkTimer *timer,
     timer->deadline_ms = add_duration_clamped(now_ms, duration_ms);
     timer->last_now_ms = now_ms;
     timer->phase_started_ms = now_ms;
+    timer->break_duration_override_ms = 0;
 }
 
 static void reset_to_work_paused(BlinkTimer *timer, int64_t effective_now) {
@@ -81,6 +82,9 @@ static int64_t duration_for_state(const BlinkTimer *timer,
                                   BlinkTimerState state) {
     switch (state) {
     case BLINK_TIMER_BREAK:
+        if (timer->break_duration_override_ms > 0) {
+            return timer->break_duration_override_ms;
+        }
         return timer->movement_break_active ? 120000 : timer->config.break_ms;
     case BLINK_TIMER_SNOOZED:
         return timer->config.snooze_ms;
@@ -508,6 +512,21 @@ BlinkTimerEvent blink_timer_break_now(BlinkTimer *timer, int64_t now_ms) {
     if (timer->movement_break_active) { timer->movement_break_pending = false; timer->eye_breaks_since_movement = 0; timer->stretch_active_ms = 0; }
     enter_state(timer, BLINK_TIMER_BREAK, timer->movement_break_active ? 120000 : timer->config.break_ms,
                 effective_now);
+    return BLINK_TIMER_EVENT_BREAK_STARTED;
+}
+
+BlinkTimerEvent blink_timer_break_for(BlinkTimer *timer,
+                                      int64_t duration_ms,
+                                      int64_t now_ms) {
+    if (timer == NULL || timer->state == BLINK_TIMER_BREAK ||
+        duration_ms <= 0) {
+        return BLINK_TIMER_EVENT_NONE;
+    }
+
+    int64_t effective_now = clamp_now(timer->last_now_ms, now_ms);
+    timer->movement_break_active = false;
+    enter_state(timer, BLINK_TIMER_BREAK, duration_ms, effective_now);
+    timer->break_duration_override_ms = duration_ms;
     return BLINK_TIMER_EVENT_BREAK_STARTED;
 }
 

@@ -15,6 +15,12 @@ data class BlinkSnapshot(
     val phaseDurationMs: Long = BlinkConfig.DEFAULT_WORK_SECONDS * 1000L,
     val timedPauseRemainingSeconds: Long = 0L,
     val breakPrompt: String = BlinkTimer.BREAK_PROMPTS.first(),
+    val focusState: FocusSessionState = FocusSessionState.STOPPED,
+    val focusRemainingMs: Long = 0L,
+    val focusRemainingSeconds: Long = 0L,
+    val focusDeadlineElapsedMs: Long = 0L,
+    val focusDurationMs: Long = 0L,
+    val focusRestActive: Boolean = false,
     val config: BlinkConfig = BlinkConfig(),
     val todayStats: DailyStats = DailyStats(LocalDate.now()),
     val weekStats: List<DailyStats> = emptyList(),
@@ -54,6 +60,8 @@ object BlinkRuntime {
         stats: BlinkStatsModel,
         nowMs: Long = SystemClock.elapsedRealtime(),
         breakPrompt: String = _state.value.breakPrompt,
+        focusSession: FocusSession? = null,
+        focusRestActive: Boolean = false,
     ) {
         val today = LocalDate.now()
         val remMs = timer.remainingMs(nowMs)
@@ -70,6 +78,16 @@ object BlinkRuntime {
             phaseDurationMs = timer.phaseDurationMs.coerceAtLeast(1000L),
             timedPauseRemainingSeconds = timer.timedPauseRemainingSeconds(nowMs),
             breakPrompt = breakPrompt,
+            focusState = focusSession?.state ?: FocusSessionState.STOPPED,
+            focusRemainingMs = focusSession?.remainingMs(nowMs) ?: 0L,
+            focusRemainingSeconds = focusSession?.remainingSeconds(nowMs) ?: 0L,
+            focusDeadlineElapsedMs = if (focusSession?.state == FocusSessionState.RUNNING) {
+                nowMs + (focusSession.remainingMs(nowMs))
+            } else {
+                0L
+            },
+            focusDurationMs = focusSession?.durationMs ?: 0L,
+            focusRestActive = focusRestActive,
             config = config,
             todayStats = stats.forDate(today),
             weekStats = stats.lastDays(today, 7),
