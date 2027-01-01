@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.francescaclementine.blink.core.BlinkPhase
@@ -104,7 +106,7 @@ class BreakActivity : ComponentActivity() {
                 }
 
                 BreakFullScreenContent(
-                    ruleText = BlinkTimer.formatRuleText(
+                    ruleText = formatRuleText(
                         snapshot.config.workSeconds,
                         snapshot.config.breakSeconds,
                     ),
@@ -119,6 +121,20 @@ class BreakActivity : ComponentActivity() {
             }
         }
     }
+}
+
+@Composable
+private fun formatRuleText(workSeconds: Int, breakSeconds: Int): String = stringResource(
+    R.string.rule_text,
+    formatDurationWords(workSeconds),
+    formatDurationWords(breakSeconds),
+)
+
+@Composable
+private fun formatDurationWords(seconds: Int): String = when {
+    seconds % 60 == 0 -> pluralStringResource(R.plurals.duration_minute_words, seconds / 60, seconds / 60)
+    seconds < 60 -> pluralStringResource(R.plurals.duration_second_words, seconds, seconds)
+    else -> stringResource(R.string.duration_minutes_seconds_words, seconds / 60, seconds % 60)
 }
 
 @Composable
@@ -224,9 +240,9 @@ private fun BreakFullScreenContent(
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             ) {
                 val snoozeLabel = when {
-                    snoozeSeconds % 60 == 0 -> "Snooze ${snoozeSeconds / 60} min"
-                    snoozeSeconds < 60 -> "Snooze ${snoozeSeconds} s"
-                    else -> "Snooze ${snoozeSeconds / 60}m ${snoozeSeconds % 60}s"
+                    snoozeSeconds % 60 == 0 -> stringResource(R.string.snooze_minutes, snoozeSeconds / 60)
+                    snoozeSeconds < 60 -> stringResource(R.string.snooze_seconds, snoozeSeconds)
+                    else -> stringResource(R.string.snooze_minutes_seconds, snoozeSeconds / 60, snoozeSeconds % 60)
                 }
                 OutlinedButton(
                     onClick = onSnooze,
@@ -239,14 +255,14 @@ private fun BreakFullScreenContent(
                         onClick = onSkip,
                         shape = RoundedCornerShape(999.dp),
                     ) {
-                        Text("Skip", color = BlinkTextMuted)
+                        Text(stringResource(R.string.skip), color = BlinkTextMuted)
                     }
                 }
             }
 
             Spacer(Modifier.height(10.dp))
             Text(
-                text = if (strictMode) "Strict mode · Tap × or Back to dismiss" else "Tap × or Back to dismiss",
+                text = stringResource(if (strictMode) R.string.strict_dismiss_hint else R.string.dismiss_hint),
                 color = BlinkTextSubtle,
                 fontSize = 12.sp,
             )
