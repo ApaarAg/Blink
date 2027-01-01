@@ -22,7 +22,7 @@ A Blink backup is one UTF-8 JSON file that holds settings and daily stats. Blink
 }
 ```
 
-[`linux/tests/data/backup-v1.json`](../linux/tests/data/backup-v1.json) is a complete example that the tests read.
+[`linux/tests/data/backup-v1.json`](../linux/tests/data/backup-v1.json) is a complete example that the Linux and Android tests read.
 
 ## Top level
 
@@ -55,7 +55,7 @@ Every key is optional. A missing key leaves the current value alone.
 | `water_goal_ml` | integer | Linux, Android |
 | `break_note` | string, up to 120 characters | Linux, Android |
 
-An app ignores keys for settings it does not have. Each app also has its own limits, so a number outside the limits of the importing app keeps the current value, and the preview says how many were left alone.
+An app ignores keys for settings it does not have. Each app also has its own limits, and some values may be new to it. A number outside its limits, or an unknown `break_mode`, leaves the current value alone, and the preview says how many were skipped.
 
 The custom break chime is not part of a backup because it points to a file on one device.
 

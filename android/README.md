@@ -10,6 +10,7 @@ Lightweight, offline 20-20-20 eye break reminder built with **Kotlin**, **Jetpac
 - **Screen-off awareness** — pauses while the screen is off and resets the cycle after a configurable away threshold.
 - **Ongoing countdown notification** — shows remaining time with `Pause`, `Break now`, and `Stop` controls.
 - **Local config & stats** — durations, quick `Test 15s/5s` preset, break chime, strict mode, 60-min stretch reminder, start on boot, and Today / 7-day / 30-day stats stored locally as `stats.csv`. Zero network access.
+- **Backup** — **Settings → Export backup** saves settings and stats to one JSON file, and **Import backup** previews the changes before it merges them. Files work between Android and Linux. See [the format](../docs/backup-format.md).
 
 ## Build & Install
 

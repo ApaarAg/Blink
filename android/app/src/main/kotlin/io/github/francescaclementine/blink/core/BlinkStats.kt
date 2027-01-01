@@ -10,7 +10,14 @@ data class DailyStats(
     val skippedBreaks: Int = 0,
     val snoozedBreaks: Int = 0,
     val activeSeconds: Long = 0L,
-)
+) {
+    fun mergedWith(other: DailyStats): DailyStats = copy(
+        completedBreaks = maxOf(completedBreaks, other.completedBreaks),
+        skippedBreaks = maxOf(skippedBreaks, other.skippedBreaks),
+        snoozedBreaks = maxOf(snoozedBreaks, other.snoozedBreaks),
+        activeSeconds = maxOf(activeSeconds, other.activeSeconds),
+    )
+}
 
 /** Calm totals over a range of days, used by the 30-day view. */
 data class StatsSummary(
@@ -78,6 +85,13 @@ class BlinkStatsModel {
         }
     }
 
+    fun days(): List<DailyStats> = byDate.values.toList()
+
+    /** Keeps the higher count for each day, so merging never loses a break. */
+    fun merge(days: Iterable<DailyStats>) {
+        days.forEach { day -> byDate[day.date] = byDate[day.date]?.mergedWith(day) ?: day }
+    }
+
     fun forDate(date: LocalDate): DailyStats = byDate[date] ?: DailyStats(date)
 
     fun lastDays(today: LocalDate, count: Int = 7): List<DailyStats> =
@@ -143,12 +157,11 @@ class BlinkStatsStore(context: Context) {
         return model
     }
 
-    fun save(model: BlinkStatsModel) {
+    fun save(model: BlinkStatsModel): Boolean =
         runCatching {
             file.parentFile?.mkdirs()
             val tmp = File(file.parentFile, "stats.csv.tmp")
             tmp.writeText(model.toCsv())
             tmp.renameTo(file)
-        }
-    }
+        }.getOrDefault(false)
 }

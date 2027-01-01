@@ -28,6 +28,28 @@ object BlinkRuntime {
     @Volatile
     private var initialized = false
 
+    /**
+     * Stats held by the running service, which would overwrite changes made only
+     * to the file. Used on the main thread.
+     */
+    var liveStats: BlinkStatsModel? = null
+
+    fun currentStats(context: Context): BlinkStatsModel =
+        liveStats ?: BlinkStatsStore(context).load()
+
+    /** Returns false, with nothing changed, if the merged stats can't be saved. */
+    fun importStats(context: Context, days: List<DailyStats>): Boolean {
+        val current = currentStats(context)
+        val merged = BlinkStatsModel().apply {
+            merge(current.days())
+            merge(days)
+        }
+        if (!BlinkStatsStore(context).save(merged)) return false
+        liveStats?.merge(days)
+        refreshStats(context)
+        return true
+    }
+
     fun ensureLoaded(context: Context) {
         if (initialized) return
         synchronized(this) {

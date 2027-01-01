@@ -85,6 +85,7 @@ class BlinkService : Service() {
         config = configStore.load()
         currentBreakPrompt = resources.getStringArray(R.array.break_prompts).first()
         stats = statsStore.load()
+        BlinkRuntime.liveStats = stats
         timer = BlinkTimer(
             workSeconds = config.workSeconds,
             breakSeconds = config.breakSeconds,
@@ -524,6 +525,7 @@ class BlinkService : Service() {
             receiverRegistered = false
         }
         statsStore.save(stats)
+        BlinkRuntime.liveStats = null
         super.onDestroy()
     }
 

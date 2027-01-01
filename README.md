@@ -211,7 +211,7 @@ blink/
 │   └── README.md
 ├── android/               # Everything Android (Kotlin / Jetpack Compose / Gradle)
 │   ├── app/src/main/      # core (timer/config/stats), service (FGS/overlay), UI
-│   ├── app/src/test/      # BlinkTimerTest & BlinkStatsTest
+│   ├── app/src/test/      # BlinkTimerTest, BlinkStatsTest & BlinkBackupTest
 │   ├── LICENSE
 │   └── README.md
 └── .github/workflows/     # Unified ci.yml & 6-format release.yml

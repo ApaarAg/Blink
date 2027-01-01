@@ -91,6 +91,7 @@ import io.github.francescaclementine.blink.core.AndroidBreakSoundController
 import io.github.francescaclementine.blink.core.BlinkConfig
 import io.github.francescaclementine.blink.core.BlinkConfigStore
 import io.github.francescaclementine.blink.core.BlinkPhase
+import io.github.francescaclementine.blink.core.BackupSettings
 import io.github.francescaclementine.blink.core.BlinkRuntime
 import io.github.francescaclementine.blink.core.BlinkSnapshot
 import io.github.francescaclementine.blink.core.BlinkStatsModel
@@ -191,6 +192,28 @@ private fun BlinkAppRoot() {
         }
     }
 
+    val saveConfig = { updated: BlinkConfig ->
+        val saved = BlinkConfigStore(context).save(updated)
+        BlinkRuntime.publishConfig(saved)
+        BlinkService.sendAction(context, BlinkService.ACTION_RELOAD_CONFIG)
+    }
+
+    // Kept above the tabs, so a file picker result arrives on any tab.
+    val backup = rememberBackupActions(
+        currentSettings = {
+            BackupSettings(BlinkRuntime.state.value.config, water.enabled, water.goalMl)
+        },
+        onImported = { imported ->
+            saveWater(
+                water.on(LocalDate.now()).copy(
+                    enabled = imported.waterEnabled,
+                    goalMl = imported.waterGoalMl,
+                ),
+            )
+            saveConfig(imported.config)
+        },
+    )
+
     Scaffold(
         containerColor = BlinkBg,
         bottomBar = {
@@ -260,11 +283,8 @@ private fun BlinkAppRoot() {
                         )
                         context.startActivity(intent)
                     },
-                    onSave = { updated ->
-                        val saved = BlinkConfigStore(context).save(updated)
-                        BlinkRuntime.publishConfig(saved)
-                        BlinkService.sendAction(context, BlinkService.ACTION_RELOAD_CONFIG)
-                    },
+                    onSave = saveConfig,
+                    backup = backup,
                 )
             }
         }
@@ -873,6 +893,7 @@ private fun SettingsScreen(
     onRequestNotifications: () -> Unit,
     onOpenOverlaySettings: () -> Unit,
     onSave: (BlinkConfig) -> Unit,
+    backup: BackupActions,
 ) {
     var workSeconds by remember(currentConfig) { mutableIntStateOf(currentConfig.workSeconds) }
     var breakSeconds by remember(currentConfig) { mutableIntStateOf(currentConfig.breakSeconds) }
@@ -1165,6 +1186,8 @@ private fun SettingsScreen(
                 fontWeight = FontWeight.SemiBold,
             )
         }
+
+        BackupCard(backup)
     }
 }
 
@@ -1270,7 +1293,7 @@ internal fun BlinkCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun formatSecondsShort(seconds: Int): String = when {
+internal fun formatSecondsShort(seconds: Int): String = when {
     seconds % 60 == 0 -> stringResource(R.string.duration_minutes, seconds / 60)
     seconds < 60 -> stringResource(R.string.duration_seconds, seconds)
     else -> stringResource(R.string.duration_minutes_seconds, seconds / 60, seconds % 60)
