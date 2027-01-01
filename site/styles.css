@@ -13,6 +13,20 @@
   --accent-border: rgba(77, 182, 172, 0.45);
   --radius: 16px;
   --container: 1040px;
+
+  /* transitions-ui-generation dark monochrome tokens */
+  --gen-line: rgba(154, 165, 180, 0.52);
+  --gen-strong: #c8d2de;
+  --gen-ink: rgba(154, 165, 180, 0.24);
+  --gen-surface: #0f1115;
+  --gen-text: #e8edf2;
+  --gen-muted: #9aa5b4;
+  --tig-line: rgba(154, 165, 180, 0.52);
+  --tig-strong: #c8d2de;
+  --tig-ink: rgba(154, 165, 180, 0.42);
+  --tig-surface: #0f1115;
+  --tig-text: #e8edf2;
+  --tig-muted: #9aa5b4;
 }
 
 *,

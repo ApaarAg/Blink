@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,6 +10,8 @@
 
   <link rel="icon" type="image/svg+xml" href="assets/blink.svg">
   <link rel="canonical" href="https://francescaclementine.github.io/Blink/">
+  <link rel="stylesheet" href="vendor/ui-generation.css">
+  <link rel="stylesheet" href="vendor/text-image-generation.css">
   <link rel="stylesheet" href="styles.css">
 
   <meta property="og:type" content="website">
@@ -21,6 +23,7 @@
   <meta name="twitter:card" content="summary_large_image">
 
   <script defer src="app.js"></script>
+  <script type="module" src="generate.js"></script>
 </head>
 <body>
   <a href="#main" class="skip-link">Skip to main content</a>
@@ -106,18 +109,18 @@
           </li>
         </ol>
 
-        <figure class="hero-shot">
+        <figure class="hero-shot" data-t-generate="skeleton" data-t-generate-variant="image">
           <img src="assets/break-overlay.png" alt="Blink full-screen break screen showing the 20-20-20 rule and a 15-second countdown ring" width="1920" height="1080">
         </figure>
 
         <div class="shots-pair">
-          <figure class="card shot-card">
+          <figure class="card shot-card" data-t-generate="skeleton" data-t-generate-variant="generation">
             <div class="shot-media">
               <img src="assets/settings.png" alt="Blink Settings window" width="420" height="564">
             </div>
             <figcaption>Adjust timers, sound, strict mode, and stretch reminders.</figcaption>
           </figure>
-          <figure class="card shot-card">
+          <figure class="card shot-card" data-t-generate="skeleton" data-t-generate-variant="generation" data-t-generate-delay="260">
             <div class="shot-media">
               <img src="assets/stats.png" alt="Blink Stats window" width="480" height="441">
             </div>
