@@ -6,6 +6,7 @@
 #include <stdlib.h>
 
 #define BLINK_STATS_WEEK_DAYS 7
+#define BLINK_STATS_MONTH_DAYS 30
 
 typedef struct {
     GtkWidget *date;
@@ -24,6 +25,12 @@ struct BlinkStatsWindow {
     GtkWidget *snoozed_label;
     DayRowWidgets week_rows[BLINK_STATS_WEEK_DAYS];
     DayRowWidgets total_row;
+    GtkWidget *month_completed_label;
+    GtkWidget *month_note_label;
+    GtkWidget *month_chart;
+    GtkWidget *month_active_label;
+    GtkWidget *month_days_label;
+    int64_t month_completed[BLINK_STATS_MONTH_DAYS];
 };
 
 static void format_active_time(int64_t seconds, char *buf, size_t buf_size) {
@@ -132,6 +139,70 @@ static void fill_day_row(const DayRowWidgets *w,
     gtk_label_set_text(GTK_LABEL(w->snoozed), buf);
 }
 
+static gboolean on_month_chart_draw(GtkWidget *widget,
+                                    cairo_t *cr,
+                                    gpointer user_data) {
+    const BlinkStatsWindow *sw = user_data;
+    double width = gtk_widget_get_allocated_width(widget);
+    double height = gtk_widget_get_allocated_height(widget);
+
+    int64_t max = 1;
+    for (int i = 0; i < BLINK_STATS_MONTH_DAYS; i++) {
+        if (sw->month_completed[i] > max) {
+            max = sw->month_completed[i];
+        }
+    }
+
+    /* Oldest day on the left. Days without breaks keep a quiet 2 px mark. */
+    double step = width / BLINK_STATS_MONTH_DAYS;
+    double bar_width = step * 0.62;
+    for (int i = 0; i < BLINK_STATS_MONTH_DAYS; i++) {
+        double bar_height = 2.0;
+        if (sw->month_completed[i] > 0) {
+            bar_height = (double)sw->month_completed[i] / (double)max * height;
+            if (bar_height < 4.0) {
+                bar_height = 4.0;
+            }
+            cairo_set_source_rgb(cr, 77.0 / 255.0, 182.0 / 255.0,
+                                 172.0 / 255.0);
+        } else {
+            cairo_set_source_rgb(cr, 56.0 / 255.0, 66.0 / 255.0, 82.0 / 255.0);
+        }
+        cairo_rectangle(cr, step * i + (step - bar_width) / 2.0,
+                        height - bar_height, bar_width, bar_height);
+        cairo_fill(cr);
+    }
+    return FALSE;
+}
+
+static void populate_month(BlinkStatsWindow *sw, const BlinkStats *stats) {
+    BlinkDailyStats month[BLINK_STATS_MONTH_DAYS];
+    blink_stats_get_last_n_days(stats, stats->today, BLINK_STATS_MONTH_DAYS,
+                                month);
+    for (int i = 0; i < BLINK_STATS_MONTH_DAYS; i++) {
+        sw->month_completed[i] = month[i].completed_breaks;
+    }
+    BlinkStatsSummary summary =
+        blink_stats_summarize(month, BLINK_STATS_MONTH_DAYS);
+
+    char buf[32];
+    snprintf(buf, sizeof(buf), "%lld", (long long)summary.completed_breaks);
+    gtk_label_set_text(GTK_LABEL(sw->month_completed_label), buf);
+
+    gtk_label_set_text(GTK_LABEL(sw->month_note_label),
+                       summary.completed_breaks > 0
+                           ? "Every break gives your eyes a rest."
+                           : "Your completed breaks will show up here.");
+
+    format_active_time(summary.average_active_seconds, buf, sizeof(buf));
+    gtk_label_set_text(GTK_LABEL(sw->month_active_label), buf);
+
+    snprintf(buf, sizeof(buf), "%d", summary.days_with_break);
+    gtk_label_set_text(GTK_LABEL(sw->month_days_label), buf);
+
+    gtk_widget_queue_draw(sw->month_chart);
+}
+
 static void populate_stats(BlinkStatsWindow *sw, const BlinkStats *stats) {
     char date_buf[16];
     blink_date_format(stats->today, date_buf, sizeof(date_buf));
@@ -187,6 +258,8 @@ static void populate_stats(BlinkStatsWindow *sw, const BlinkStats *stats) {
 
     fill_day_row(&sw->total_row, "7-day total", total_active, total_completed,
                  total_skipped, total_snoozed);
+
+    populate_month(sw, stats);
 }
 
 static void on_window_destroy(GtkWidget *widget, gpointer user_data) {
@@ -353,6 +426,51 @@ void blink_stats_window_show(BlinkStatsWindow *sw, const BlinkStats *stats) {
 
     gtk_box_pack_start(GTK_BOX(week_card), week_grid, TRUE, TRUE, 0);
     gtk_stack_add_titled(GTK_STACK(stack), week_card, "week", "7 days");
+
+    /* 30-day view */
+    GtkWidget *month_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
+
+    GtkWidget *month_hero = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    gtk_style_context_add_class(gtk_widget_get_style_context(month_hero),
+                                "blink-card");
+    gtk_box_pack_start(GTK_BOX(month_hero),
+                       make_cell("COMPLETED BREAKS", GTK_ALIGN_START,
+                                 "blink-section-label", false),
+                       FALSE, FALSE, 0);
+    sw->month_completed_label =
+        make_cell("0", GTK_ALIGN_START, "blink-stat-hero", true);
+    gtk_box_pack_start(GTK_BOX(month_hero), sw->month_completed_label, FALSE,
+                       FALSE, 0);
+    sw->month_note_label =
+        make_cell("", GTK_ALIGN_START, "blink-dialog-subtitle", false);
+    gtk_box_pack_start(GTK_BOX(month_hero), sw->month_note_label, FALSE, FALSE,
+                       0);
+    sw->month_chart = gtk_drawing_area_new();
+    gtk_widget_set_size_request(sw->month_chart, -1, 72);
+    gtk_widget_set_margin_top(sw->month_chart, 12);
+    gtk_widget_set_tooltip_text(sw->month_chart,
+                                "Completed breaks per day, oldest to today");
+    g_signal_connect(sw->month_chart, "draw", G_CALLBACK(on_month_chart_draw),
+                     sw);
+    gtk_box_pack_start(GTK_BOX(month_hero), sw->month_chart, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(month_box), month_hero, FALSE, FALSE, 0);
+
+    GtkWidget *month_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    gtk_style_context_add_class(gtk_widget_get_style_context(month_card),
+                                "blink-card");
+    GtkWidget *month_grid = gtk_grid_new();
+    gtk_grid_set_row_spacing(GTK_GRID(month_grid), 10);
+    gtk_grid_set_column_spacing(GTK_GRID(month_grid), 24);
+    sw->month_active_label =
+        add_metric_row(GTK_GRID(month_grid), 0, "Average daily screen time",
+                       "blink-stat-value");
+    sw->month_days_label =
+        add_metric_row(GTK_GRID(month_grid), 1, "Days with a completed break",
+                       "blink-stat-value-accent");
+    gtk_box_pack_start(GTK_BOX(month_card), month_grid, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(month_box), month_card, FALSE, FALSE, 0);
+
+    gtk_stack_add_titled(GTK_STACK(stack), month_box, "month", "30 days");
 
     GtkWidget *close_btn = gtk_button_new_with_label("Close");
     gtk_widget_set_halign(close_btn, GTK_ALIGN_END);

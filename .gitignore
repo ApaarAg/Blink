@@ -1,4 +1,5 @@
 # Build directories
+/.gradle-cache/
 /build/
 /builddir/
 /linux/build/

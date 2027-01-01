@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
@@ -57,10 +58,10 @@ fun HydrationScreen(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Water", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = BlinkText)
+        Text(stringResource(R.string.tab_water), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = BlinkText)
 
         BlinkCard {
-            SwitchRow("Track water", enabled, onEnabledChange)
+            SwitchRow(stringResource(R.string.track_water), enabled, onEnabledChange)
         }
 
         if (enabled) {
@@ -79,7 +80,7 @@ fun HydrationScreen(
                             enabled = totalMl > 0,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Undo")
+                            Text(stringResource(R.string.undo))
                         }
                         Button(
                             onClick = { onAddGlass(HydrationDefaults.GLASS_ML) },
@@ -89,7 +90,7 @@ fun HydrationScreen(
                                 contentColor = BlinkBg,
                             ),
                         ) {
-                            Text("Add ${HydrationDefaults.GLASS_ML} ml")
+                            Text(stringResource(R.string.add_water, HydrationDefaults.GLASS_ML))
                         }
                     }
                 }
@@ -97,7 +98,7 @@ fun HydrationScreen(
 
             BlinkCard {
                 StepperRow(
-                    label = "Daily goal",
+                    label = stringResource(R.string.daily_goal),
                     valueLabel = "$goalMl",
                     onMinus = {
                         onGoalChange(
@@ -151,8 +152,8 @@ private fun WaterCircle(totalMl: Int, goalMl: Int) {
             drawCircle(color = BlinkBorder, style = Stroke(width = 10.dp.toPx()))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("$totalMl ml", fontSize = 40.sp, color = BlinkText)
-            Text("of $goalMl ml today", fontSize = 13.sp, color = BlinkText)
+            Text(stringResource(R.string.water_total, totalMl), fontSize = 40.sp, color = BlinkText)
+            Text(stringResource(R.string.water_goal_today, goalMl), fontSize = 13.sp, color = BlinkText)
         }
     }
 }
