@@ -1,0 +1,26 @@
+# DRAFT: replace every REPLACE_ value, then remove these comments before submitting to fdroiddata.
+# Use the first release after v0.3.0. v0.3.0 itself lacks the F-Droid changes.
+Categories:
+  - Health Manager
+  - Timer
+License: MIT
+SourceCode: https://github.com/francescaClementine/Blink
+IssueTracker: https://github.com/francescaClementine/Blink/issues
+
+AutoName: Blink
+
+RepoType: git
+Repo: https://github.com/francescaClementine/Blink.git
+
+Builds:
+  - versionName: REPLACE_VERSION_NAME
+    versionCode: REPLACE_VERSION_CODE
+    commit: REPLACE_FULL_40_CHARACTER_COMMIT_HASH
+    subdir: android/app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
+CurrentVersion: REPLACE_VERSION_NAME
+CurrentVersionCode: REPLACE_VERSION_CODE

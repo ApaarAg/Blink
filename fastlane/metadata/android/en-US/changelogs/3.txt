@@ -1,0 +1,6 @@
+- Home screen widget
+- Water tracker with a daily goal and reminders
+- 30-day view in Stats
+- Guided movement breaks
+- Rotating break prompts and a personal break note
+- Break sound preview and custom tone
