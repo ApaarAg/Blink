@@ -33,6 +33,8 @@ import io.github.francescaclementine.blink.core.BlinkStatsStore
 import io.github.francescaclementine.blink.widget.BlinkWidgetUpdater
 import io.github.francescaclementine.blink.core.BlinkTimer
 import io.github.francescaclementine.blink.core.BreakMode
+import io.github.francescaclementine.blink.core.HydrationReminder
+import io.github.francescaclementine.blink.core.HydrationStore
 import java.time.LocalDate
 
 class BlinkService : Service() {
@@ -73,6 +75,7 @@ class BlinkService : Service() {
     }
 
     private val tickRunnable = Runnable { onTick() }
+    private val waterReminder = HydrationReminder()
 
     override fun onCreate() {
         super.onCreate()
@@ -246,6 +249,8 @@ class BlinkService : Service() {
     private fun onTick() {
         val now = SystemClock.elapsedRealtime()
         val result = timer.tick(now)
+        val water = HydrationStore(this).load(LocalDate.now())
+        if (waterReminder.onActive(result.activeDeltaMs, water)) postWaterNotification()
         if (result.activeDeltaMs > 0L) {
             stats.addActiveMs(LocalDate.now(), result.activeDeltaMs)
             if (now - lastStatsSaveMs >= 60_000L) {
@@ -418,7 +423,21 @@ class BlinkService : Service() {
             .build()
         runCatching { nm.notify(NOTIF_WARNING_ID, notif) }
     }
-
+    private fun postWaterNotification() {
+        val intent = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val open = PendingIntent.getActivity(
+            this, 4004, intent, PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notif = NotificationCompat.Builder(this, CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_stat_blink)
+            .setContentTitle(getString(R.string.water_reminder_title))
+            .setContentText(getString(R.string.water_reminder_text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        runCatching { nm.notify(4004, notif) }
+    }
     private fun postStretchNotification() {
         val notif = NotificationCompat.Builder(this, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_blink)
