@@ -57,6 +57,42 @@ static bool read_bool_safe(GKeyFile *kf, const char *key, bool fallback) {
     return val != FALSE;
 }
 
+/* Store a single line of valid UTF-8, limited by characters rather than bytes. */
+void blink_config_set_break_note(BlinkConfig *cfg, const char *text) {
+    if (cfg == NULL) {
+        return;
+    }
+    char result[BLINK_BREAK_NOTE_CAPACITY] = {0};
+    if (text != NULL && g_utf8_validate(text, -1, NULL)) {
+        size_t used = 0;
+        unsigned int count = 0;
+        bool space_pending = false;
+        for (const char *p = text; *p != '\0' && count < BLINK_BREAK_NOTE_MAX_CHARS;
+             p = g_utf8_next_char(p)) {
+            gunichar ch = g_utf8_get_char(p);
+            if (g_unichar_isspace(ch)) {
+                space_pending = used > 0;
+                continue;
+            }
+            if (space_pending) {
+                result[used++] = ' ';
+                count++;
+                space_pending = false;
+                if (count == BLINK_BREAK_NOTE_MAX_CHARS) {
+                    break;
+                }
+            }
+            used += (size_t)g_unichar_to_utf8(ch, result + used);
+            count++;
+        }
+        if (used > 0 && result[used - 1] == ' ') {
+            used--;
+        }
+        result[used] = '\0';
+    }
+    memcpy(cfg->break_note, result, sizeof(result));
+}
+
 void blink_config_set_defaults(BlinkConfig *cfg) {
     if (cfg == NULL) {
         return;
@@ -72,12 +108,16 @@ void blink_config_set_defaults(BlinkConfig *cfg) {
     cfg->stretch_reminder_enabled = false;
     cfg->rotating_prompts = true;
     cfg->start_on_login = false;
+    cfg->break_note[0] = '\0';
 }
 
 void blink_config_sanitize(BlinkConfig *cfg) {
     if (cfg == NULL) {
         return;
     }
+
+    cfg->break_note[BLINK_BREAK_NOTE_CAPACITY - 1] = '\0';
+    blink_config_set_break_note(cfg, cfg->break_note);
 
     cfg->work_seconds = sanitize_range(
         cfg->work_seconds, BLINK_CONFIG_MIN_WORK_SECONDS,
@@ -157,6 +197,9 @@ bool blink_config_load(BlinkConfig *cfg, const char *path) {
         read_bool_safe(kf, "stretch_reminder_enabled", false);
     cfg->rotating_prompts = read_bool_safe(kf, "rotating_prompts", true);
     cfg->start_on_login = read_bool_safe(kf, "start_on_login", false);
+    char *note = g_key_file_get_string(kf, BLINK_CONFIG_GROUP, "break_note", NULL);
+    blink_config_set_break_note(cfg, note);
+    g_free(note);
 
     blink_config_sanitize(cfg);
 
@@ -210,6 +253,8 @@ bool blink_config_save(const BlinkConfig *cfg, const char *path) {
                            clean.rotating_prompts);
     g_key_file_set_boolean(kf, BLINK_CONFIG_GROUP, "start_on_login",
                            clean.start_on_login);
+
+    g_key_file_set_string(kf, BLINK_CONFIG_GROUP, "break_note", clean.break_note);
 
     gsize length = 0;
     GError *error = NULL;

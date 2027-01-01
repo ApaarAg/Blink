@@ -1,4 +1,5 @@
 #include "overlay.h"
+#include "config.h"
 #include "display_backend.h"
 
 #include "timer.h"
@@ -20,6 +21,7 @@ typedef struct {
     GtkWidget *rule_label;
     GtkWidget *countdown_label;
     GtkWidget *cue_label;
+    GtkWidget *note_label;
     GtkWidget *ring_area;
     GtkWidget *snooze_btn;
     GtkWidget *skip_btn;
@@ -61,6 +63,7 @@ struct BlinkOverlay {
     bool strict_mode;
     bool visible;
     char cue_text[128];
+    char break_note[BLINK_BREAK_NOTE_CAPACITY];
     GtkWidget *warning_window;
     GtkWidget *warning_label;
     bool warning_layer_shell;
@@ -480,7 +483,17 @@ static OverlayWindow *create_overlay_window(BlinkOverlay *overlay,
     gtk_style_context_add_class(gtk_widget_get_style_context(cue), "blink-cue");
     apply_font_size(cue, cue_px, false);
 
+    GtkWidget *note = gtk_label_new(overlay->break_note);
+    gtk_label_set_justify(GTK_LABEL(note), GTK_JUSTIFY_CENTER);
+    gtk_label_set_line_wrap(GTK_LABEL(note), TRUE);
+    gtk_label_set_max_width_chars(GTK_LABEL(note), 40);
+    gtk_style_context_add_class(gtk_widget_get_style_context(note), "blink-cue");
+    apply_font_size(note, cue_px, false);
+    gtk_widget_set_no_show_all(note, TRUE);
+    gtk_widget_set_visible(note, overlay->break_note[0] != '\0');
+
     gtk_box_pack_start(GTK_BOX(center), ring_overlay, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(center), note, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(center), cue, FALSE, FALSE, 0);
 
     /* Bottom: actions & Esc hint */
@@ -532,6 +545,7 @@ static OverlayWindow *create_overlay_window(BlinkOverlay *overlay,
     ow->rule_label = rule;
     ow->countdown_label = countdown;
     ow->cue_label = cue;
+    ow->note_label = note;
     ow->ring_area = ring_area;
     ow->snooze_btn = snooze_btn;
     ow->skip_btn = skip_btn;
@@ -858,6 +872,25 @@ void blink_overlay_set_strict_mode(BlinkOverlay *overlay, bool strict_mode) {
         OverlayWindow *ow = g_ptr_array_index(overlay->windows, i);
         if (ow != NULL && ow->skip_btn != NULL) {
             gtk_widget_set_visible(ow->skip_btn, !strict_mode);
+        }
+    }
+}
+
+void blink_overlay_set_break_note(BlinkOverlay *overlay, const char *note) {
+    if (overlay == NULL) {
+        return;
+    }
+    BlinkConfig clean = {0};
+    blink_config_set_break_note(&clean, note);
+    g_strlcpy(overlay->break_note, clean.break_note, sizeof(overlay->break_note));
+    if (overlay->windows == NULL) {
+        return;
+    }
+    for (guint i = 0; i < overlay->windows->len; i++) {
+        OverlayWindow *ow = g_ptr_array_index(overlay->windows, i);
+        if (ow != NULL && ow->note_label != NULL) {
+            gtk_label_set_text(GTK_LABEL(ow->note_label), overlay->break_note);
+            gtk_widget_set_visible(ow->note_label, overlay->break_note[0] != '\0');
         }
     }
 }

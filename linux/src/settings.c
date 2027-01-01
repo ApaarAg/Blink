@@ -14,6 +14,7 @@ struct BlinkSettings {
     GtkWidget *stretch_switch;
     GtkWidget *rotating_prompts_switch;
     GtkWidget *autostart_switch;
+    GtkWidget *break_note_entry;
     BlinkConfig draft;
     BlinkSettingsCallbacks callbacks;
 };
@@ -84,6 +85,7 @@ static void on_window_destroy(GtkWidget *widget, gpointer user_data) {
     settings->stretch_switch = NULL;
     settings->rotating_prompts_switch = NULL;
     settings->autostart_switch = NULL;
+    settings->break_note_entry = NULL;
 }
 
 static gboolean on_key_press(GtkWidget *widget,
@@ -137,6 +139,8 @@ static void on_save_clicked(GtkButton *button, gpointer user_data) {
         FALSE;
     saved.start_on_login =
         gtk_switch_get_active(GTK_SWITCH(settings->autostart_switch)) != FALSE;
+    blink_config_set_break_note(&saved,
+        gtk_entry_get_text(GTK_ENTRY(settings->break_note_entry)));
     blink_config_sanitize(&saved);
 
     if (settings->callbacks.on_save != NULL) {
@@ -263,6 +267,20 @@ void blink_settings_show(BlinkSettings *settings, const BlinkConfig *current) {
     settings->autostart_switch =
         add_switch_row(GTK_GRID(prefs_grid), 4, "Start on login",
                        settings->draft.start_on_login);
+
+    GtkWidget *note_label = gtk_label_new("Personal break note (optional)");
+    gtk_widget_set_halign(note_label, GTK_ALIGN_START);
+    gtk_style_context_add_class(gtk_widget_get_style_context(note_label),
+                                "blink-row-label");
+    settings->break_note_entry = gtk_entry_new();
+    gtk_entry_set_max_length(GTK_ENTRY(settings->break_note_entry),
+                             BLINK_BREAK_NOTE_MAX_CHARS);
+    gtk_entry_set_placeholder_text(GTK_ENTRY(settings->break_note_entry),
+                                   "e.g. Sit up straight");
+    gtk_entry_set_text(GTK_ENTRY(settings->break_note_entry),
+                       settings->draft.break_note);
+    gtk_grid_attach(GTK_GRID(prefs_grid), note_label, 0, 5, 2, 1);
+    gtk_grid_attach(GTK_GRID(prefs_grid), settings->break_note_entry, 0, 6, 2, 1);
 
     gtk_box_pack_start(GTK_BOX(root), prefs_card, FALSE, FALSE, 0);
 
