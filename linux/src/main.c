@@ -791,16 +791,17 @@ static void on_activate(GApplication *gapp, gpointer user_data) {
                                     app->config.stretch_reminder_enabled);
 
     BlinkDisplayBackend backend = blink_display_backend_current();
-    g_message("display backend: %s; layer shell: %s",
-              blink_display_backend_name(backend),
-              blink_wayland_layer_shell_supported() ? "available"
-                                                    : "unavailable");
     if (backend == BLINK_DISPLAY_BACKEND_WAYLAND &&
         !blink_wayland_layer_shell_supported()) {
         g_warning("Wayland compositor does not provide layer shell; "
                   "using regular fullscreen windows");
     }
     app->activity = blink_activity_new();
+    g_message("display backend: %s; layer shell: %s; idle detection: %s",
+              blink_display_backend_name(backend),
+              blink_wayland_layer_shell_supported() ? "available"
+                                                    : "unavailable",
+              blink_activity_idle_mechanism_name(app->activity));
     if (app->activity == NULL) {
         g_printerr("blink: failed to initialize activity monitor\n");
         g_application_quit(gapp);
