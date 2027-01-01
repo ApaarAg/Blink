@@ -52,6 +52,10 @@ blink_stats_lib = static_library(
   dependencies: [glib_dep],
 )
 
+test_presets = executable('test_presets', 'tests/test_presets.c',
+  include_directories: include_directories('src'))
+test('presets', test_presets)
+
 test_timer = executable(
   'test_timer',
   files('tests/test_timer.c'),

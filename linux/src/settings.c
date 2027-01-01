@@ -1,4 +1,5 @@
 #include "settings.h"
+#include "presets.h"
 
 #include <gdk/gdkkeysyms.h>
 #include <gtk/gtk.h>
@@ -27,6 +28,15 @@ static double clamp_double(double val, double min_val, double max_val) {
         return max_val;
     }
     return val;
+}
+
+static void apply_preset(GtkButton *button, gpointer data) {
+    BlinkSettings *settings = data;
+    BlinkPreset preset = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(button), "preset"));
+    BlinkDurations d = blink_preset(preset);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(settings->work_spin), d.work_minutes);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(settings->break_spin), d.break_seconds);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(settings->snooze_spin), d.snooze_minutes);
 }
 
 static GtkWidget *add_spin_row(GtkGrid *grid,
@@ -234,6 +244,16 @@ void blink_settings_show(BlinkSettings *settings, const BlinkConfig *current) {
     settings->snooze_spin =
         add_spin_row(GTK_GRID(durations_grid), 2, "Snooze duration (minutes)",
                      1, 60, 1, snooze_mins);
+
+    GtkWidget *presets = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    const char *names[] = {[GENTLE] = "Gentle", [BALANCED] = "Balanced", [FOCUS] = "Focus"};
+    for (int i = GENTLE; i <= FOCUS; i++) {
+        GtkWidget *button = gtk_button_new_with_label(names[i]);
+        g_object_set_data(G_OBJECT(button), "preset", GINT_TO_POINTER(i));
+        g_signal_connect(button, "clicked", G_CALLBACK(apply_preset), settings);
+        gtk_box_pack_start(GTK_BOX(presets), button, TRUE, TRUE, 0);
+    }
+    gtk_grid_attach(GTK_GRID(durations_grid), presets, 0, 3, 2, 1);
 
     gtk_box_pack_start(GTK_BOX(root), durations_card, FALSE, FALSE, 0);
 
