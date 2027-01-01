@@ -27,6 +27,37 @@ if wayland_dep.found()
 endif
 add_project_arguments(wayland_args, language: 'c')
 
+# Optional ext-idle-notify-v1 idle detection, behind the same wayland
+# feature option so X11 only builds stay light. With wayland=auto a
+# missing piece simply leaves the session D-Bus idle fallback.
+wayland_client_dep = dependency('wayland-client',
+                                required: get_option('wayland'))
+wayland_protocols_dep = dependency('wayland-protocols', version: '>= 1.32',
+                                   required: get_option('wayland'))
+wayland_scanner = find_program('wayland-scanner',
+                               required: get_option('wayland'))
+idle_notify_sources = []
+idle_notify_args = []
+idle_notify_deps = []
+if wayland_client_dep.found() and wayland_protocols_dep.found() and wayland_scanner.found()
+  idle_notify_xml = wayland_protocols_dep.get_variable(
+    pkgconfig: 'pkgdatadir') / 'staging/ext-idle-notify/ext-idle-notify-v1.xml'
+  idle_notify_sources += custom_target(
+    'ext-idle-notify-v1-client-header',
+    input: idle_notify_xml,
+    output: 'ext-idle-notify-v1-client-protocol.h',
+    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+  )
+  idle_notify_sources += custom_target(
+    'ext-idle-notify-v1-private-code',
+    input: idle_notify_xml,
+    output: 'ext-idle-notify-v1-protocol.c',
+    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+  )
+  idle_notify_args += '-DHAVE_EXT_IDLE_NOTIFY=1'
+  idle_notify_deps += wayland_client_dep
+endif
+
 blink_timer_lib = static_library(
   'blink_timer',
   files('src/timer.c'),
@@ -131,6 +162,14 @@ test_display_backend = executable(
 )
 test('display_backend', test_display_backend)
 
+test_idle_state = executable(
+  'test_idle_state',
+  files('tests/test_idle_state.c', 'src/idle_state.c'),
+  include_directories: include_directories('src'),
+  dependencies: [glib_dep],
+)
+test('idle_state', test_idle_state)
+
 test_sound = executable(
   'test_sound',
   files('tests/test_sound.c', 'src/sound.c'),
@@ -149,11 +188,14 @@ blink_resources = gnome.compile_resources(
 
 executable(
   'blink',
-  files('src/main.c', 'src/activity.c', 'src/backup_dialog.c',
+  files('src/main.c', 'src/activity.c', 'src/idle_state.c',
+        'src/backup_dialog.c',
   'src/display_backend.c', 'src/overlay.c', 'src/settings.c',
         'src/sound.c', 'src/stats_window.c', 'src/tray.c', 'src/hydration.c',
         'src/hydration_store.c'),
+  idle_notify_sources,
   blink_resources,
+  c_args: idle_notify_args,
   link_with: [blink_timer_lib, blink_cli_remote_lib, blink_config_lib, blink_stats_lib,
               blink_backup_lib],
   dependencies: [
@@ -165,7 +207,7 @@ executable(
     xscrnsaver_dep,
     canberra_dep,
     wayland_dep,
-  ],
+  ] + idle_notify_deps,
   install: true,
 )
 

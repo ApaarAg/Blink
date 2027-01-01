@@ -1,14 +1,14 @@
 <div align="center">
   <img src="linux/data/icons/io.github.francescaclementine.blink.svg" width="96" height="96" alt="Blink logo" />
   <h1>Blink</h1>
-  <p><strong>A calm, ultra-light 20-20-20 eye break reminder for Linux (X11 / XFCE) and Android.</strong></p>
+  <p><strong>A calm, offline, ultra-light desk-health companion for Linux (X11 / XFCE) and Android.</strong></p>
   <p>
     <a href="https://github.com/francescaClementine/Blink/actions/workflows/ci.yml"><img src="https://github.com/francescaClementine/Blink/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-    <a href="https://github.com/francescaClementine/Blink/releases/latest"><img src="https://img.shields.io/github/v/release/francescaClementine/Blink?color=4db6ac" alt="Latest release" /></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4db6ac" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Linux-X11%20%2F%20XFCE-171b22" alt="Linux: X11 / XFCE" />
-    <img src="https://img.shields.io/badge/Android-8.0%2B-171b22" alt="Android 8.0+" />
-    <img src="https://img.shields.io/badge/private%20RAM-9.8%20MB-171b22" alt="Linux private RAM: 9.8 MB" />
+    <a href="https://github.com/francescaClementine/Blink/releases/latest"><img src="https://img.shields.io/github/v/release/francescaClementine/Blink?color=818cf8" alt="Latest release" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-818cf8" alt="MIT License" /></a>
+    <img src="https://img.shields.io/badge/Linux-X11%20%2F%20XFCE-141626" alt="Linux: X11 / XFCE" />
+    <img src="https://img.shields.io/badge/Android-8.0%2B-141626" alt="Android 8.0+" />
+    <img src="https://img.shields.io/badge/private%20RAM-9.8%20MB-141626" alt="Linux private RAM: 9.8 MB" />
   </p>
   <p>
     <a href="#screenshots">Screenshots</a> ·
@@ -47,12 +47,12 @@
 
 | | Feature | Details |
 | :---: | :--- | :--- |
-| 🖥️ | **Linux full-screen overlay** | Covers every connected X11 monitor above docks and panels, with fade in/out, responsive scaling, and RandR hotplug handling. Zero windows or redraw timers kept while hidden. |
-| 📱 | **Android companion app** | Toggle between **Notification** mode (with full-screen intent) and **Full-screen overlay** (`SYSTEM_ALERT_WINDOW`), plus quiet ongoing countdown notification and screen-off auto-pause. |
-| 🎨 | **Calm dark design** | `#0f1115` background, soft white text, single `#4db6ac` teal accent, tabular numerals (`tnum=1`), and smooth animated progress rings on both platforms. |
+| 🖥️ | **Linux full-screen overlay** | Covers every connected X11 monitor above docks and panels, with fade in/out, responsive scaling, and RandR hotplug handling. Includes CLI remote-control commands and an early Wayland backend prototype (`linux/WAYLAND.md`). |
+| 📱 | **Android companion app** | Full-screen overlay by default (or Notification mode), live 1-second countdown, home-screen widget, i18n-ready strings (`strings.xml`), and screen-off auto-pause. |
+| 🧘 | **Movement &amp; hydration** | Optional 2-minute movement breaks with timed stretch cues, rotating micro-prompts, and an activity-aware local hydration tracker on both platforms. |
+| 🎛️ | **Personal customization** | Personal break notes, editable schedule presets (Gentle / Balanced / Focus), sound preview &amp; custom chime / ringtone picker, and daily / 7-day / 30-day stats. |
 | ⌨️ | **Never traps your input** | Zero keyboard/pointer grabs on X11; `Esc` (Linux) and `×` / Back (Android) always dismiss — even in strict mode. |
-| 🧠 | **Smart activity awareness** | Pauses/resets on idle (`XScreenSaver`), delays breaks during fullscreen apps, pauses on screen lock, and resets after suspend (`CLOCK_BOOTTIME` + `login1`) on Linux; pauses on `ACTION_SCREEN_OFF` on Android. |
-| 🔒 | **Private &amp; offline** | Zero network access, no telemetry. Local `config.ini` / `SharedPreferences` and `stats.csv` on both platforms. |
+| 🔒 | **Private &amp; offline** | Zero network access, no telemetry, no accounts. Local `config.ini` / `SharedPreferences` and CSV storage on both platforms. |
 
 ---
 
@@ -199,22 +199,24 @@ Release build on `Linux 6.18.68-1-MANJARO x86_64` (single `eDP-1` 1920×1080 dis
 ```text
 blink/
 ├── linux/                 # Everything Linux (C11 / GTK3 / Meson / packaging / screenshots)
-│   ├── src/               # timer, activity, config, stats, backup, overlay, tray, settings, stats_window, main
-│   ├── data/              # style.css, GResource, desktop entry, metainfo XML, SVG icons
+│   ├── src/               # timer, activity, config, stats, backup, hydration, presets, sound, cli_remote, display_backend, overlay, tray, settings, stats_window, main
+│   ├── data/              # style.css, GResource, desktop entry, metainfo XML, Open Horizon SVG icons
 │   ├── docs/screenshots/  # Desktop UI screenshots
-│   ├── tests/             # test_timer.c, test_config.c, test_stats.c, test_backup.c
+│   ├── tests/             # 11 unit test suites (timer, config, stats, backup, hydration, presets, sound, cli_remote, display_backend, idle_state)
 │   ├── flatpak/           # Flatpak manifest & Flathub shared-modules submodule
 │   ├── snap/              # Snapcraft recipe (core24 + gnome extension)
+│   ├── WAYLAND.md         # Early Wayland prototype notes
 │   ├── meson.build
 │   ├── PKGBUILD
 │   ├── LICENSE
 │   └── README.md
 ├── android/               # Everything Android (Kotlin / Jetpack Compose / Gradle)
-│   ├── app/src/main/      # core (timer/config/stats), service (FGS/overlay), UI
-│   ├── app/src/test/      # BlinkTimerTest & BlinkStatsTest
+│   ├── app/src/main/      # core (timer/config/stats/hydration/sound), service (FGS/overlay), widget, UI
+│   ├── app/src/test/      # Unit tests (timer, stats, break notes, hydration, sound, widget)
 │   ├── LICENSE
 │   └── README.md
-└── .github/workflows/     # Unified ci.yml & 6-format release.yml
+├── site/                  # GitHub Pages landing page (plain HTML/CSS/JS + transitions-ui-generation)
+└── .github/workflows/     # ci.yml, release.yml, pages.yml & assign.yml
 ```
 
 </details>
@@ -242,17 +244,16 @@ appstreamcli validate --pedantic linux/data/io.github.francescaclementine.blink.
 
 </details>
 
-> **Known notes:** `libayatana-appindicator3` 0.6.1 logs a deprecation warning recommending `libayatana-appindicator-glib`. Linux builds are X11-only for now (Wayland is not yet supported).
+> **Known notes:** `libayatana-appindicator3` 0.6.1 logs a deprecation warning recommending `libayatana-appindicator-glib`. Linux uses X11 primarily; an early Wayland backend prototype is documented in [linux/WAYLAND.md](linux/WAYLAND.md).
 
 ---
 
 ## Contributing
 
-Contributions are welcome! Blink is participating in **Winter of Code Social (WOCS) 2026**.
+Contributions are welcome! Blink is participating in **Winter of Code Social (WOCS) 2026** and **Social Winter of Code (SWoC) 2027**.
 
-- Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup steps, code guidelines, WOCS label rules, and our AI policy.
-- Browse [open issues](https://github.com/francescaClementine/Blink/issues) — look for `good first issue` or `help wanted` to get started.
-- Comment on an issue before opening a PR so we can assign it to you.
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup steps, code guidelines, WOCS/SWoC label rules, and our AI policy.
+- Browse [open issues](https://github.com/francescaClementine/Blink/issues) and comment `/assign` to claim an issue (1 active issue per contributor at a time).
 
 ---
 

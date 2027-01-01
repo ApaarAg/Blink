@@ -1,26 +1,29 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0f1115">
+  <meta name="theme-color" content="#0c0d18">
   <title>Blink — Rest Your Eyes Every 20 Minutes</title>
   <meta name="description" content="A free, open-source 20-20-20 break reminder for Linux and Android. Calm dark screen, tiny footprint, works completely offline.">
 
   <link rel="icon" type="image/svg+xml" href="assets/blink.svg">
   <link rel="canonical" href="https://francescaclementine.github.io/Blink/">
+  <link rel="stylesheet" href="vendor/ui-generation.css">
+  <link rel="stylesheet" href="vendor/text-image-generation.css">
   <link rel="stylesheet" href="styles.css">
 
   <meta property="og:type" content="website">
   <meta property="og:title" content="Blink — Rest Your Eyes Every 20 Minutes">
   <meta property="og:description" content="Free, open-source 20-20-20 break reminder for Linux and Android. Works completely offline.">
   <meta property="og:url" content="https://francescaclementine.github.io/Blink/">
-  <meta property="og:image" content="https://raw.githubusercontent.com/francescaClementine/Blink/v0.2.0/docs/screenshots/break-overlay.png">
+  <meta property="og:image" content="https://raw.githubusercontent.com/francescaClementine/Blink/v0.3.0/linux/docs/screenshots/break-overlay.png">
   <meta property="og:image:alt" content="Blink full-screen dark break screen with a calm teal countdown ring">
   <meta name="twitter:card" content="summary_large_image">
 
   <script defer src="app.js"></script>
+  <script type="module" src="generate.js"></script>
 </head>
 <body>
   <a href="#main" class="skip-link">Skip to main content</a>
@@ -48,9 +51,9 @@
         <img src="assets/blink.svg" alt="Blink logo" width="68" height="68" class="hero-logo">
         <h1>Blink</h1>
         <p class="hero-rule">Every 20 minutes, look at something 20 feet (6&nbsp;m) away for 20 seconds.</p>
-        <p class="hero-sub">A calm, open-source break reminder for Linux and Android. Free forever, works completely offline.</p>
+        <p class="hero-sub">A calm, open-source desk-health reminder for Linux and Android. Eye breaks, movement cues, hydration tracking, and more — completely offline.</p>
         <div class="cta-row">
-          <a href="#download" class="btn btn-primary">Download v0.2.0</a>
+          <a href="#download" class="btn btn-primary">Download v0.3.0</a>
           <a href="https://github.com/francescaClementine/Blink" class="btn btn-secondary">View on GitHub</a>
         </div>
         <p class="hero-meta">Free &amp; open source · Linux (X11) &amp; Android · Works offline</p>
@@ -106,18 +109,18 @@
           </li>
         </ol>
 
-        <figure class="hero-shot">
+        <figure class="hero-shot" data-t-generate="skeleton" data-t-generate-variant="image">
           <img src="assets/break-overlay.png" alt="Blink full-screen break screen showing the 20-20-20 rule and a 15-second countdown ring" width="1920" height="1080">
         </figure>
 
         <div class="shots-pair">
-          <figure class="card shot-card">
+          <figure class="card shot-card" data-t-generate="skeleton" data-t-generate-variant="generation">
             <div class="shot-media">
               <img src="assets/settings.png" alt="Blink Settings window" width="420" height="564">
             </div>
             <figcaption>Adjust timers, sound, strict mode, and stretch reminders.</figcaption>
           </figure>
-          <figure class="card shot-card">
+          <figure class="card shot-card" data-t-generate="skeleton" data-t-generate-variant="generation" data-t-generate-delay="260">
             <div class="shot-media">
               <img src="assets/stats.png" alt="Blink Stats window" width="480" height="441">
             </div>
@@ -131,7 +134,7 @@
       <div class="container">
         <div class="section-head">
           <h2>Everything you need, nothing extra</h2>
-          <p>Lightweight on Linux (X11 only, Wayland not supported yet) and Android 8.0+.</p>
+          <p>Lightweight on Linux (X11 primary, early Wayland prototype) and Android 8.0+.</p>
         </div>
 
         <ul class="feature-grid">
@@ -141,7 +144,7 @@
               <rect x="11" y="10" width="11" height="8" rx="2"></rect>
             </svg>
             <h3>Full-screen breaks</h3>
-            <p>Covers every monitor on Linux and pops up over other apps on Android so it's easy to actually take your break.</p>
+            <p>Covers every monitor on Linux and pops up full screen on Android by default. <code>Esc</code>, Back, or close always dismiss.</p>
           </li>
 
           <li class="card feature-card">
@@ -155,28 +158,28 @@
 
           <li class="card feature-card">
             <svg viewBox="0 0 24 24" width="22" height="22" class="feature-icon" aria-hidden="true">
-              <rect x="3" y="6" width="18" height="12" rx="2"></rect>
-              <path d="M7 10h2M11 10h2M15 10h2M8 14h8"></path>
+              <path d="M4 12c2.5-4 5.5-6 8-6s5.5 2 8 6c-2.5 4-5.5 6-8 6s-5.5-2-8-6Z"></path>
+              <circle cx="12" cy="12" r="2.5"></circle>
             </svg>
-            <h3>Always dismissible</h3>
-            <p>Never locks you out. <code>Esc</code> on Linux and Back or close on Android always dismiss — even in strict mode.</p>
+            <h3>Movement &amp; hydration</h3>
+            <p>Optional 2-minute stretch breaks every hour with gentle cues, rotating break prompts, and a local hydration tracker.</p>
           </li>
 
           <li class="card feature-card">
             <svg viewBox="0 0 24 24" width="22" height="22" class="feature-icon" aria-hidden="true">
-              <path d="M4 12c2.5-4 5.5-6 8-6s5.5 2 8 6c-2.5 4-5.5 6-8 6s-5.5-2-8-6Z"></path>
-              <circle cx="12" cy="12" r="2.5"></circle>
+              <rect x="3" y="6" width="18" height="12" rx="2"></rect>
+              <path d="M7 10h2M11 10h2M15 10h2M8 14h8"></path>
             </svg>
-            <h3>Rotating prompts</h3>
-            <p>Gentle break cues rotate between slow blinking, relaxing your shoulders, resting your eyes, and posture checks.</p>
+            <h3>Custom &amp; scriptable</h3>
+            <p>Personal break notes, schedule presets, custom chime previews, Android home-screen widget, and Linux CLI controls.</p>
           </li>
 
           <li class="card feature-card">
             <svg viewBox="0 0 24 24" width="22" height="22" class="feature-icon" aria-hidden="true">
               <path d="M5 19V11M12 19V5M19 19v-8"></path>
             </svg>
-            <h3>Simple daily stats</h3>
-            <p>See completed, skipped, and snoozed breaks for today and the past week. Saved only on your device.</p>
+            <h3>Daily &amp; 30-day stats</h3>
+            <p>See completed, skipped, and snoozed breaks for today, the past week, and the past month — saved only on your device.</p>
           </li>
 
           <li class="card feature-card">
@@ -222,8 +225,8 @@
     <section id="download" class="section">
       <div class="container">
         <div class="section-head">
-          <h2>Download Blink v0.2.0</h2>
-          <p>Free builds from <a href="https://github.com/francescaClementine/Blink/releases/tag/v0.2.0">GitHub Releases</a>.</p>
+          <h2>Download Blink v0.3.0</h2>
+          <p>Free builds from <a href="https://github.com/francescaClementine/Blink/releases/tag/v0.3.0">GitHub Releases</a>.</p>
         </div>
 
         <div class="platform-switch" role="tablist" aria-label="Choose platform">
@@ -231,21 +234,21 @@
           <button type="button" class="platform-tab" role="tab" aria-selected="false" aria-controls="panel-android" id="tab-android">Android 8.0+</button>
         </div>
 
-        <p class="honesty-line">Note: Linux is X11 only (no Wayland yet). AppImage, Flatpak, and Snap builds haven't been run on a live desktop yet; the Android APK is debug-signed.</p>
+        <p class="honesty-line">Note: Linux uses X11 primarily (early Wayland prototype included). AppImage, Flatpak, and Snap builds haven't been run on a live desktop yet; the Android APK is debug-signed.</p>
 
         <div id="panel-linux" class="download-panel" role="tabpanel" aria-labelledby="tab-linux">
           <div class="download-grid">
             <article class="card download-card">
               <div class="dl-head">
                 <h3>Arch / Manjaro</h3>
-                <span class="dl-size">44&nbsp;KB</span>
+                <span class="dl-size">57&nbsp;KB</span>
               </div>
               <p class="dl-desc">Recommended for Arch-based distros.</p>
               <div class="cmd-row">
-                <code>sudo pacman -U blink-0.2.0-1-x86_64.pkg.tar.zst</code>
-                <button type="button" class="copy-btn" data-copy="sudo pacman -U blink-0.2.0-1-x86_64.pkg.tar.zst">Copy</button>
+                <code>sudo pacman -U blink-0.3.0-1-x86_64.pkg.tar.zst</code>
+                <button type="button" class="copy-btn" data-copy="sudo pacman -U blink-0.3.0-1-x86_64.pkg.tar.zst">Copy</button>
               </div>
-              <a class="btn btn-primary dl-btn" href="https://github.com/francescaClementine/Blink/releases/download/v0.2.0/blink-0.2.0-1-x86_64.pkg.tar.zst">Download .pkg.tar.zst</a>
+              <a class="btn btn-primary dl-btn" href="https://github.com/francescaClementine/Blink/releases/download/v0.3.0/blink-0.3.0-1-x86_64.pkg.tar.zst">Download .pkg.tar.zst</a>
             </article>
 
             <article class="card download-card">
@@ -255,23 +258,23 @@
               </div>
               <p class="dl-desc">One file for most Linux desktops. No install needed.</p>
               <div class="cmd-row">
-                <code>chmod +x Blink-v0.2.0-x86_64.AppImage &amp;&amp; ./Blink-v0.2.0-x86_64.AppImage</code>
-                <button type="button" class="copy-btn" data-copy="chmod +x Blink-v0.2.0-x86_64.AppImage && ./Blink-v0.2.0-x86_64.AppImage">Copy</button>
+                <code>chmod +x Blink-v0.3.0-x86_64.AppImage &amp;&amp; ./Blink-v0.3.0-x86_64.AppImage</code>
+                <button type="button" class="copy-btn" data-copy="chmod +x Blink-v0.3.0-x86_64.AppImage && ./Blink-v0.3.0-x86_64.AppImage">Copy</button>
               </div>
-              <a class="btn btn-secondary dl-btn" href="https://github.com/francescaClementine/Blink/releases/download/v0.2.0/Blink-v0.2.0-x86_64.AppImage">Download .AppImage</a>
+              <a class="btn btn-secondary dl-btn" href="https://github.com/francescaClementine/Blink/releases/download/v0.3.0/Blink-v0.3.0-x86_64.AppImage">Download .AppImage</a>
             </article>
 
             <article class="card download-card">
               <div class="dl-head">
                 <h3>Flatpak</h3>
-                <span class="dl-size">272&nbsp;KB</span>
+                <span class="dl-size">283&nbsp;KB</span>
               </div>
               <p class="dl-desc">Direct bundle (not on Flathub yet).</p>
               <div class="cmd-row">
-                <code>flatpak install --user Blink-v0.2.0-x86_64.flatpak</code>
-                <button type="button" class="copy-btn" data-copy="flatpak install --user Blink-v0.2.0-x86_64.flatpak">Copy</button>
+                <code>flatpak install --user Blink-v0.3.0-x86_64.flatpak</code>
+                <button type="button" class="copy-btn" data-copy="flatpak install --user Blink-v0.3.0-x86_64.flatpak">Copy</button>
               </div>
-              <a class="btn btn-secondary dl-btn" href="https://github.com/francescaClementine/Blink/releases/download/v0.2.0/Blink-v0.2.0-x86_64.flatpak">Download .flatpak</a>
+              <a class="btn btn-secondary dl-btn" href="https://github.com/francescaClementine/Blink/releases/download/v0.3.0/Blink-v0.3.0-x86_64.flatpak">Download .flatpak</a>
             </article>
 
             <article class="card download-card">
@@ -281,23 +284,23 @@
               </div>
               <p class="dl-desc">Local package (needs <code>--dangerous</code>).</p>
               <div class="cmd-row">
-                <code>sudo snap install --dangerous blink_0.2.0_amd64.snap</code>
-                <button type="button" class="copy-btn" data-copy="sudo snap install --dangerous blink_0.2.0_amd64.snap">Copy</button>
+                <code>sudo snap install --dangerous blink_0.3.0_amd64.snap</code>
+                <button type="button" class="copy-btn" data-copy="sudo snap install --dangerous blink_0.3.0_amd64.snap">Copy</button>
               </div>
-              <a class="btn btn-secondary dl-btn" href="https://github.com/francescaClementine/Blink/releases/download/v0.2.0/blink_0.2.0_amd64.snap">Download .snap</a>
+              <a class="btn btn-secondary dl-btn" href="https://github.com/francescaClementine/Blink/releases/download/v0.3.0/blink_0.3.0_amd64.snap">Download .snap</a>
             </article>
 
             <article class="card download-card">
               <div class="dl-head">
                 <h3>Linux tarball</h3>
-                <span class="dl-size">51&nbsp;KB</span>
+                <span class="dl-size">63&nbsp;KB</span>
               </div>
               <p class="dl-desc">Plain archive if you already have GTK3 &amp; tray libs.</p>
               <div class="cmd-row">
-                <code>sudo tar -xzf blink-v0.2.0-linux-x86_64.tar.gz -C / --strip-components=1</code>
-                <button type="button" class="copy-btn" data-copy="sudo tar -xzf blink-v0.2.0-linux-x86_64.tar.gz -C / --strip-components=1">Copy</button>
+                <code>sudo tar -xzf blink-v0.3.0-linux-x86_64.tar.gz -C / --strip-components=1</code>
+                <button type="button" class="copy-btn" data-copy="sudo tar -xzf blink-v0.3.0-linux-x86_64.tar.gz -C / --strip-components=1">Copy</button>
               </div>
-              <a class="btn btn-secondary dl-btn" href="https://github.com/francescaClementine/Blink/releases/download/v0.2.0/blink-v0.2.0-linux-x86_64.tar.gz">Download .tar.gz</a>
+              <a class="btn btn-secondary dl-btn" href="https://github.com/francescaClementine/Blink/releases/download/v0.3.0/blink-v0.3.0-linux-x86_64.tar.gz">Download .tar.gz</a>
             </article>
           </div>
         </div>
@@ -307,21 +310,21 @@
             <article class="card download-card">
               <div class="dl-head">
                 <h3>Android 8.0+ APK</h3>
-                <span class="dl-size">11.5&nbsp;MB</span>
+                <span class="dl-size">11.6&nbsp;MB</span>
               </div>
               <p class="dl-desc">Open the file on your phone to install, or send it over USB. Includes both full-screen overlay and notification modes, plus a quick 15&nbsp;s / 5&nbsp;s test preset.</p>
               <div class="cmd-row">
-                <code>adb install -r Blink-v0.2.0-android.apk</code>
-                <button type="button" class="copy-btn" data-copy="adb install -r Blink-v0.2.0-android.apk">Copy</button>
+                <code>adb install -r Blink-v0.3.0-android.apk</code>
+                <button type="button" class="copy-btn" data-copy="adb install -r Blink-v0.3.0-android.apk">Copy</button>
               </div>
-              <a class="btn btn-primary dl-btn" href="https://github.com/francescaClementine/Blink/releases/download/v0.2.0/Blink-v0.2.0-android.apk">Download .apk</a>
+              <a class="btn btn-primary dl-btn" href="https://github.com/francescaClementine/Blink/releases/download/v0.3.0/Blink-v0.3.0-android.apk">Download .apk</a>
             </article>
           </div>
         </div>
 
         <div class="checksum-bar">
           <span>Want to verify your download?</span>
-          <a href="https://github.com/francescaClementine/Blink/releases/download/v0.2.0/SHA256SUMS.txt" class="checksum-link">SHA256SUMS.txt</a>
+          <a href="https://github.com/francescaClementine/Blink/releases/download/v0.3.0/SHA256SUMS.txt" class="checksum-link">SHA256SUMS.txt</a>
         </div>
       </div>
     </section>
@@ -336,7 +339,7 @@
       <nav aria-label="Footer">
         <ul class="footer-links">
           <li><a href="https://github.com/francescaClementine/Blink">GitHub</a></li>
-          <li><a href="https://github.com/francescaClementine/Blink/releases/tag/v0.2.0">v0.2.0</a></li>
+          <li><a href="https://github.com/francescaClementine/Blink/releases/tag/v0.3.0">v0.3.0</a></li>
           <li><a href="https://github.com/francescaClementine/Blink/releases">Releases</a></li>
           <li><a href="https://github.com/francescaClementine/Blink/blob/main/LICENSE">License</a></li>
         </ul>
