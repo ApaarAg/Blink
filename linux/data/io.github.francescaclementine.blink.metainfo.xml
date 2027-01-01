@@ -56,6 +56,21 @@
   </screenshots>
 
   <releases>
+    <release version="0.3.0" date="2027-01-01">
+      <url type="details">https://github.com/francescaClementine/Blink/releases/tag/v0.3.0</url>
+      <description>
+        <p>Community milestone release expanding Blink into a desk-health companion:</p>
+        <ul>
+          <li>Add movement breaks with timed stretch cues and rotating break prompts</li>
+          <li>Add activity-aware hydration tracker on Linux and Android</li>
+          <li>Add personal break notes, schedule presets, sound preview and custom chimes</li>
+          <li>Add 30-day stats view on Linux and Android</li>
+          <li>Add Linux CLI remote-control commands and Wayland backend prototype</li>
+          <li>Add Android home-screen widget, live 1-second timer, full-screen default, and i18n strings</li>
+          <li>Support Flatpak Start on login via the Background portal</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-22">
       <url type="details">https://github.com/francescaClementine/Blink/releases/tag/v0.2.0</url>
       <description>
