@@ -1,8 +1,5 @@
 package io.github.francescaclementine.blink
 
-import androidx.compose.foundation.layout.navigationBarsPadding
-import java.time.LocalDate
-import kotlin.time.Duration.Companion.milliseconds
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -94,8 +91,6 @@ import io.github.francescaclementine.blink.core.BlinkSnapshot
 import io.github.francescaclementine.blink.core.BlinkStatsModel
 import io.github.francescaclementine.blink.core.BlinkTimer
 import io.github.francescaclementine.blink.core.BreakMode
-import io.github.francescaclementine.blink.core.Hydration
-import io.github.francescaclementine.blink.core.HydrationStore
 import io.github.francescaclementine.blink.service.BlinkService
 import io.github.francescaclementine.blink.ui.theme.BlinkAccent
 import io.github.francescaclementine.blink.ui.theme.BlinkAccentBorder
@@ -129,7 +124,6 @@ class MainActivity : ComponentActivity() {
 private enum class BlinkTab(@param:StringRes val labelRes: Int) {
     TIMER(R.string.tab_timer),
     STATS(R.string.tab_stats),
-    WATER(R.string.tab_water),
     SETTINGS(R.string.tab_settings),
 }
 
@@ -138,24 +132,12 @@ private fun BlinkAppRoot() {
     val context = LocalContext.current
     val snapshot by BlinkRuntime.state.collectAsState()
     var activeTab by remember { mutableStateOf(BlinkTab.TIMER) }
-    val waterStore = remember { HydrationStore(context) }
-    var water by remember { mutableStateOf(waterStore.load(LocalDate.now())) }
-    fun saveWater(updated: Hydration) {
-        water = updated
-        waterStore.save(updated)
-    }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000.milliseconds)
-            water = water.on(LocalDate.now())
-        }
-    }
     var hasOverlayPermission by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var hasNotificationPermission by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                    PackageManager.PERMISSION_GRANTED,
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED,
         )
     }
 
@@ -171,10 +153,9 @@ private fun BlinkAppRoot() {
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasOverlayPermission = Settings.canDrawOverlays(context)
                 hasNotificationPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                        PackageManager.PERMISSION_GRANTED
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                    PackageManager.PERMISSION_GRANTED
                 BlinkRuntime.refreshStats(context)
-                water = waterStore.load(LocalDate.now())
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -232,18 +213,6 @@ private fun BlinkAppRoot() {
 
                 BlinkTab.STATS -> StatsScreen(snapshot = snapshot)
 
-                BlinkTab.WATER -> HydrationScreen(
-                    enabled = water.enabled,
-                    totalMl = water.totalMl,
-                    goalMl = water.goalMl,
-                    onEnabledChange = { saveWater(water.on(LocalDate.now()).copy(enabled = it)) },
-                    onGoalChange = { saveWater(water.on(LocalDate.now()).copy(goalMl = it)) },
-                    onAddGlass = {
-                        val today = water.on(LocalDate.now())
-                        saveWater(today.copy(totalMl = (today.totalMl + it).coerceAtLeast(0)))
-                    },
-                )
-
                 BlinkTab.SETTINGS -> SettingsScreen(
                     currentConfig = snapshot.config,
                     hasOverlayPermission = hasOverlayPermission,
@@ -277,7 +246,6 @@ private fun BlinkBottomBar(
         border = BorderStroke(1.dp, BlinkBorder),
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp),
         shape = RoundedCornerShape(999.dp),
     ) {
@@ -340,7 +308,7 @@ private fun TimerScreen(
     }
 
     val isLiveTicking = (snapshot.phase == BlinkPhase.WORK || snapshot.phase == BlinkPhase.BREAK) &&
-            snapshot.deadlineElapsedMs > 0L
+        snapshot.deadlineElapsedMs > 0L
     val displayRemainingSeconds = if (isLiveTicking) {
         val rem = (snapshot.deadlineElapsedMs - liveNowMs).coerceAtLeast(0L)
         if (rem <= 0L) 0L else ceil(rem / 1000.0).toLong()
@@ -349,7 +317,7 @@ private fun TimerScreen(
     }
     val displayProgress = if (isLiveTicking && snapshot.phaseDurationMs > 0L) {
         ((snapshot.deadlineElapsedMs - liveNowMs).coerceAtLeast(0L).toFloat() /
-                snapshot.phaseDurationMs.toFloat()).coerceIn(0f, 1f)
+            snapshot.phaseDurationMs.toFloat()).coerceIn(0f, 1f)
     } else {
         snapshot.progress
     }
@@ -1098,7 +1066,7 @@ private fun SettingsScreen(
 }
 
 @Composable
-internal fun StepperRow(
+private fun StepperRow(
     label: String,
     valueLabel: String,
     onMinus: () -> Unit,
@@ -1143,7 +1111,7 @@ private fun StepCircleButton(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -1185,7 +1153,7 @@ private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun BlinkCard(content: @Composable () -> Unit) {
+private fun BlinkCard(content: @Composable () -> Unit) {
     Surface(
         color = BlinkSurface,
         border = BorderStroke(1.dp, BlinkBorder),
